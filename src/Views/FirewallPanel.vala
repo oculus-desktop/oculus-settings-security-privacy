@@ -27,7 +27,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     private bool loading = false;
     private Gtk.Button remove_button;
     private Settings settings;
-    private Gee.HashMap<string, UFWHelpers.Rule> disabled_rules;
+    private Gee.HashMap<string, FirewallHelpers.Rule> disabled_rules;
     private Polkit.Permission? permission;
 
     private enum Columns {
@@ -52,13 +52,13 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
 
     construct {
         settings = new Settings ("io.elementary.settings.security-privacy");
-        disabled_rules = new Gee.HashMap<string, UFWHelpers.Rule> ();
+        disabled_rules = new Gee.HashMap<string, FirewallHelpers.Rule> ();
         load_disabled_rules ();
 
         status_switch.sensitive = false;
         status_switch.notify["active"].connect (() => {
             if (!loading) {
-                UFWHelpers.set_status (status_switch.active);
+                FirewallHelpers.set_status (status_switch.active);
             }
             update_status ();
         });
@@ -78,7 +78,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
 
         unlock_button.sensitive = false;
         loading = true;
-        status_switch.active = UFWHelpers.get_status ();
+        status_switch.active = FirewallHelpers.get_status ();
         remove_button.sensitive = false;
         loading = false;
         status_switch.sensitive = true;
@@ -110,7 +110,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     }
 
     private void load_disabled_rules () {
-        disabled_rules = new Gee.HashMap<string, UFWHelpers.Rule> ();
+        disabled_rules = new Gee.HashMap<string, FirewallHelpers.Rule> ();
         string? to = "", to_ports = "", from = "", from_ports = "";
         int action = 0, protocol = 0, direction = 0, version = 0;
         var rules = settings.get_value ("disabled-firewall-rules");
@@ -126,21 +126,21 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             ref direction,
             ref version
         )) {
-            UFWHelpers.Rule new_rule = new UFWHelpers.Rule ();
+            FirewallHelpers.Rule new_rule = new FirewallHelpers.Rule ();
             new_rule.to = to;
             new_rule.to_ports = to_ports;
             new_rule.from = from;
             new_rule.from_ports = from_ports;
-            new_rule.action = (UFWHelpers.Rule.Action)action;
-            new_rule.protocol = (UFWHelpers.Rule.Protocol)protocol;
-            new_rule.direction = (UFWHelpers.Rule.Direction)direction;
-            new_rule.version = (UFWHelpers.Rule.Version)version;
+            new_rule.action = (FirewallHelpers.Rule.Action)action;
+            new_rule.protocol = (FirewallHelpers.Rule.Protocol)protocol;
+            new_rule.direction = (FirewallHelpers.Rule.Direction)direction;
+            new_rule.version = (FirewallHelpers.Rule.Version)version;
             string hash = generate_hash_for_rule (new_rule);
             disabled_rules.set (hash, new_rule);
         }
     }
 
-    private string generate_hash_for_rule (UFWHelpers.Rule r) {
+    private string generate_hash_for_rule (FirewallHelpers.Rule r) {
         return r.to +
                r.to_ports +
                r.from +
@@ -151,31 +151,10 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                r.version.to_string ();
     }
 
-    private void reload_rule_numbers () {
-        foreach (var rule in UFWHelpers.get_rules ()) {
-            string ufw_hash = generate_hash_for_rule (rule);
-            Gtk.TreeModelForeachFunc update_row = (model, path, iter) => {
-                Value val;
-
-                list_store.get_value (iter, Columns.RULE, out val);
-                var tree_rule = (UFWHelpers.Rule)val;
-                string tree_hash = generate_hash_for_rule (tree_rule);
-                if (ufw_hash == tree_hash) {
-                    tree_rule.number = rule.number;
-                    list_store.set_value (iter, Columns.RULE, tree_rule);
-                    return true;
-                }
-
-                return false;
-            };
-            list_store.foreach (update_row);
-        }
-    }
-
     private void show_rules () {
         list_store.clear ();
         remove_button.sensitive = false;
-        foreach (var rule in UFWHelpers.get_rules ()) {
+        foreach (var rule in FirewallHelpers.get_rules ()) {
             add_rule (rule);
         }
 
@@ -185,13 +164,13 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         }
     }
 
-    private void disable_rule (UFWHelpers.Rule rule) {
+    private void disable_rule (FirewallHelpers.Rule rule) {
         save_disabled_rules (rule);
-        UFWHelpers.remove_rule (rule);
+        FirewallHelpers.remove_rule (rule);
     }
 
     private void enable_rule (string hash) {
-        UFWHelpers.add_rule (disabled_rules.get (hash));
+        FirewallHelpers.add_rule (disabled_rules.get (hash));
         delete_disabled_rule (hash);
     }
 
@@ -200,7 +179,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         save_disabled_rules ();
     }
 
-    private void save_disabled_rules (UFWHelpers.Rule? additional_rule = null) {
+    private void save_disabled_rules (FirewallHelpers.Rule? additional_rule = null) {
         VariantBuilder builder = new VariantBuilder (new VariantType ("a(ssssiiii)"));
         foreach (var existing_rule in disabled_rules.values) {
             builder.add ("(ssssiiii)", existing_rule.to,
@@ -226,7 +205,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         load_disabled_rules ();
     }
 
-    public void add_rule (UFWHelpers.Rule rule, bool enabled = true, string hash = "") {
+    public void add_rule (FirewallHelpers.Rule rule, bool enabled = true, string hash = "") {
         string action = _("Unknown");
         switch (rule.action) {
             case ALLOW:
@@ -237,9 +216,6 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                 break;
             case REJECT:
                 action = _("Reject");
-                break;
-            case LIMIT:
-                action = _("Limit");
                 break;
         }
 
@@ -307,7 +283,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                                                            typeof (string),
                                                            typeof (string),
                                                            typeof (bool),
-                                                           typeof (UFWHelpers.Rule));
+                                                           typeof (FirewallHelpers.Rule));
 
         // The View:
         view = new Gtk.TreeView.with_model (list_store) {
@@ -336,7 +312,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
 
             Value rule_value;
             list_store.get_value (iter, Columns.RULE, out rule_value);
-            UFWHelpers.Rule rule = (UFWHelpers.Rule)rule_value.get_object ();
+            FirewallHelpers.Rule rule = (FirewallHelpers.Rule)rule_value.get_object ();
             string gen_hash = generate_hash_for_rule (rule);
             if (is_active == false) {
                 disable_rule (rule);
@@ -344,7 +320,6 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                 enable_rule (gen_hash);
             }
 
-            reload_rule_numbers ();
         });
 
         var add_button = new Gtk.Button.from_icon_name ("list-add-symbolic");
@@ -383,7 +358,6 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             policy_combobox.append_text (_("Allow"));
             policy_combobox.append_text (_("Deny"));
             policy_combobox.append_text (_("Reject"));
-            policy_combobox.append_text (_("Limit"));
             policy_combobox.active = 0;
 
             var policy_label = new Gtk.Label (_("Action:")) {
@@ -466,7 +440,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             add_popover.popup ();
 
             do_add_button.clicked.connect (() => {
-                var rule = new UFWHelpers.Rule ();
+                var rule = new FirewallHelpers.Rule ();
 
                 if (direction_combobox.active == 0) {
                     rule.direction = IN;
@@ -490,9 +464,6 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                     case 2:
                         rule.action = REJECT;
                         break;
-                    case 3:
-                        rule.action = LIMIT;
-                        break;
                 }
 
                 switch (version_combobox.active) {
@@ -507,8 +478,8 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                         break;
                 }
 
-                rule.to_ports = ports_entry.text.replace ("-", ":");
-                UFWHelpers.add_rule (rule);
+                rule.to_ports = ports_entry.text.strip ();
+                FirewallHelpers.add_rule (rule);
                 add_popover.popdown ();
                 show_rules ();
             });
@@ -522,12 +493,12 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             list_store.get_iter (out iter, path);
             Value val;
             list_store.get_value (iter, Columns.RULE, out val);
-            var rule = (UFWHelpers.Rule) val.get_object ();
+            var rule = (FirewallHelpers.Rule) val.get_object ();
             string gen_hash = generate_hash_for_rule (rule);
             Value active;
             list_store.get_value (iter, Columns.ENABLED, out active);
             if (active.get_boolean ()) {
-                UFWHelpers.remove_rule (rule);
+                FirewallHelpers.remove_rule (rule);
             } else {
                 delete_disabled_rule (gen_hash);
             }

@@ -1,0 +1,415 @@
+// -*- Mode: vala; indent-tabs-mode: nil; tab-width: 4 -*-
+/*-
+ * Copyright (c) 2014 elementary LLC. (http://launchpad.net/switchboard-plug-security-privacy)
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this program; if not, write to the
+ * Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor,
+ * Boston, MA 02110-1301 USA
+ *
+ * Authored by: Corentin Noël <tintou@mailoo.org>
+ */
+
+namespace SecurityPrivacy.FirewallHelpers {
+    private const string FIREWALLD_NAME = "org.fedoraproject.FirewallD1";
+    private const string FIREWALLD_PATH = "/org/fedoraproject/FirewallD1";
+    private const string FIREWALLD_CONFIG_PATH = "/org/fedoraproject/FirewallD1/config";
+    private const string FIREWALLD_UNIT = "firewalld.service";
+    private const string EGRESS_POLICY = "oculus-egress";
+
+    // Rules that must win over a plain allow rule in the same zone/policy
+    private const int DENY_PRIORITY = -10;
+
+    private DBusConnection? system_bus = null;
+
+    private DBusConnection? get_bus () {
+        if (system_bus == null) {
+            try {
+                system_bus = Bus.get_sync (BusType.SYSTEM);
+            } catch (Error e) {
+                warning ("Unable to connect to the system bus: %s", e.message);
+            }
+        }
+
+        return system_bus;
+    }
+
+    // Synchronous call; polkit authorization is requested interactively by firewalld/systemd
+    private Variant? call (string name, string path, string iface, string method, Variant? parameters, bool autostart = true) {
+        var bus = get_bus ();
+        if (bus == null) {
+            return null;
+        }
+
+        try {
+            return bus.call_sync (
+                name, path, iface, method, parameters, null,
+                DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION | (autostart ? DBusCallFlags.NONE : DBusCallFlags.NO_AUTO_START),
+                -1, null
+            );
+        } catch (Error e) {
+            warning ("%s.%s failed: %s", iface, method, e.message);
+            return null;
+        }
+    }
+
+    private Variant? firewalld (string iface_suffix, string method, Variant? parameters, string path = FIREWALLD_PATH) {
+        var iface = iface_suffix == "" ? FIREWALLD_NAME : "%s.%s".printf (FIREWALLD_NAME, iface_suffix);
+        return call (FIREWALLD_NAME, path, iface, method, parameters);
+    }
+
+    /* --- Service state (firewalld.service via systemd) --- */
+
+    public bool get_status () {
+        var owner = call (
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+            "NameHasOwner", new Variant ("(s)", FIREWALLD_NAME), false
+        );
+        if (owner == null || !owner.get_child_value (0).get_boolean ()) {
+            return false;
+        }
+
+        var state = call (
+            FIREWALLD_NAME, FIREWALLD_PATH, "org.freedesktop.DBus.Properties", "Get",
+            new Variant ("(ss)", FIREWALLD_NAME, "state"), false
+        );
+        if (state == null) {
+            return false;
+        }
+
+        Variant inner;
+        state.get ("(v)", out inner);
+        return inner.get_string () == "RUNNING";
+    }
+
+    public void set_status (bool status) {
+        const string SYSTEMD = "org.freedesktop.systemd1";
+        const string SYSTEMD_PATH = "/org/freedesktop/systemd1";
+        const string MANAGER = "org.freedesktop.systemd1.Manager";
+
+        string[] units = { FIREWALLD_UNIT };
+        if (status) {
+            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "EnableUnitFiles", new Variant ("(asbb)", units, false, true));
+            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "Reload", null);
+            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "StartUnit", new Variant ("(ss)", FIREWALLD_UNIT, "replace"));
+        } else {
+            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "StopUnit", new Variant ("(ss)", FIREWALLD_UNIT, "replace"));
+            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "DisableUnitFiles", new Variant ("(asb)", units, false));
+            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "Reload", null);
+        }
+    }
+
+    /* --- Rules --- */
+
+    private string get_default_zone () {
+        var result = firewalld ("", "getDefaultZone", null);
+        if (result == null) {
+            return "public";
+        }
+
+        return result.get_child_value (0).get_string ();
+    }
+
+    private bool egress_policy_exists () {
+        var names = firewalld ("config", "getPolicyNames", null, FIREWALLD_CONFIG_PATH);
+        if (names == null) {
+            return false;
+        }
+
+        foreach (unowned var name in names.get_child_value (0).get_strv ()) {
+            if (name == EGRESS_POLICY) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Firewalld zones only filter incoming traffic. Outgoing rules live in a policy from HOST to ANY.
+    private bool ensure_egress_policy () {
+        if (egress_policy_exists ()) {
+            return true;
+        }
+
+        var settings = new VariantBuilder (new VariantType ("a{sv}"));
+        settings.add ("{sv}", "target", new Variant.string ("CONTINUE"));
+        settings.add ("{sv}", "ingress_zones", new Variant.strv ({ "HOST" }));
+        settings.add ("{sv}", "egress_zones", new Variant.strv ({ "ANY" }));
+        settings.add ("{sv}", "description", new Variant.string ("Outgoing rules managed by Security & Privacy settings"));
+
+        if (firewalld ("config", "addPolicy", new Variant ("(sa{sv})", EGRESS_POLICY, settings), FIREWALLD_CONFIG_PATH) == null) {
+            return false;
+        }
+
+        // Make the new permanent policy active
+        firewalld ("", "reload", null);
+        return true;
+    }
+
+    public Gee.LinkedList<Rule> get_rules () {
+        var rules = new Gee.LinkedList<Rule> ();
+
+        if (!get_status ()) {
+            return rules;
+        }
+
+        var zone = get_default_zone ();
+
+        // Plain ports opened in the default zone
+        var ports = firewalld ("zone", "getPorts", new Variant ("(s)", zone));
+        if (ports != null) {
+            var iter = ports.get_child_value (0).iterator ();
+            Variant? port_entry = null;
+            while ((port_entry = iter.next_value ()) != null) {
+                var rule = new Rule ();
+                rule.action = Rule.Action.ALLOW;
+                rule.direction = Rule.Direction.IN;
+                rule.version = Rule.Version.BOTH;
+                rule.to_ports = port_entry.get_child_value (0).get_string ();
+                rule.protocol = Rule.protocol_from_string (port_entry.get_child_value (1).get_string ());
+                rule.plain_port = true;
+                rules.add (rule);
+            }
+        }
+
+        var zone_rules = firewalld ("zone", "getRichRules", new Variant ("(s)", zone));
+        if (zone_rules != null) {
+            foreach (unowned var line in zone_rules.get_child_value (0).get_strv ()) {
+                var rule = Rule.parse_rich_rule (line, Rule.Direction.IN);
+                if (rule != null) {
+                    rules.add (rule);
+                }
+            }
+        }
+
+        if (egress_policy_exists ()) {
+            var policy_rules = firewalld ("policy", "getRichRules", new Variant ("(s)", EGRESS_POLICY));
+            if (policy_rules != null) {
+                foreach (unowned var line in policy_rules.get_child_value (0).get_strv ()) {
+                    var rule = Rule.parse_rich_rule (line, Rule.Direction.OUT);
+                    if (rule != null) {
+                        rules.add (rule);
+                    }
+                }
+            }
+        }
+
+        return rules;
+    }
+
+    public void remove_rule (Rule rule) {
+        var zone = get_default_zone ();
+
+        if (rule.plain_port) {
+            foreach (var protocol in rule.get_protocol_names ()) {
+                firewalld ("zone", "removePort", new Variant ("(sss)", zone, rule.to_ports, protocol));
+            }
+        } else {
+            foreach (var rich_rule in rule.get_rich_rules ()) {
+                if (rule.direction == Rule.Direction.OUT) {
+                    firewalld ("policy", "removeRichRule", new Variant ("(ss)", EGRESS_POLICY, rich_rule));
+                } else {
+                    firewalld ("zone", "removeRichRule", new Variant ("(ss)", zone, rich_rule));
+                }
+            }
+        }
+
+        firewalld ("", "runtimeToPermanent", null);
+    }
+
+    public void add_rule (Rule rule) {
+        var zone = get_default_zone ();
+
+        if (rule.direction == Rule.Direction.OUT && !ensure_egress_policy ()) {
+            warning ("Unable to create the outgoing firewall policy");
+            return;
+        }
+
+        foreach (var rich_rule in rule.get_rich_rules ()) {
+            if (rule.direction == Rule.Direction.OUT) {
+                firewalld ("policy", "addRichRule", new Variant ("(ssi)", EGRESS_POLICY, rich_rule, 0));
+            } else {
+                firewalld ("zone", "addRichRule", new Variant ("(ssi)", zone, rich_rule, 0));
+            }
+        }
+
+        firewalld ("", "runtimeToPermanent", null);
+    }
+
+    public class Rule : GLib.Object {
+        public enum Action {
+            ALLOW,
+            DENY,
+            REJECT
+        }
+
+        public enum Protocol {
+            UDP,
+            TCP,
+            BOTH
+        }
+
+        public enum Direction {
+            IN,
+            OUT
+        }
+
+        public enum Version {
+            IPV4,
+            IPV6,
+            BOTH
+        }
+
+        public Action action;
+        public Protocol protocol;
+        public Direction direction;
+        public string to_ports = "";
+        public string from_ports = "";
+        public string to = "";
+        public string from = "";
+        public Version version = Version.BOTH;
+        // A port opened directly with zone.addPort (not a rich rule)
+        public bool plain_port = false;
+        // The rule exactly as firewalld reported it, used to remove it again
+        private string[] raw_rich_rules = {};
+
+        public Rule () {
+
+        }
+
+        public static Protocol protocol_from_string (string name) {
+            switch (name) {
+                case "udp":
+                    return Protocol.UDP;
+                case "tcp":
+                    return Protocol.TCP;
+                default:
+                    return Protocol.BOTH;
+            }
+        }
+
+        public string[] get_protocol_names () {
+            switch (protocol) {
+                case Protocol.UDP:
+                    return { "udp" };
+                case Protocol.TCP:
+                    return { "tcp" };
+                default:
+                    return { "tcp", "udp" };
+            }
+        }
+
+        /* One rich rule per protocol, since a rich rule's port element names a single protocol. */
+        public string[] get_rich_rules () {
+            if (raw_rich_rules.length > 0) {
+                return raw_rich_rules;
+            }
+
+            string[] result = {};
+            foreach (var proto in get_protocol_names ()) {
+                var builder = new StringBuilder ("rule");
+
+                if (action != Action.ALLOW) {
+                    builder.append_printf (" priority=\"%d\"", DENY_PRIORITY);
+                }
+
+                if (version == Version.IPV4) {
+                    builder.append (" family=\"ipv4\"");
+                } else if (version == Version.IPV6) {
+                    builder.append (" family=\"ipv6\"");
+                } else if (to != "" || from != "") {
+                    // An address element requires an explicit family
+                    var address = to != "" ? to : from;
+                    builder.append (address.contains (":") ? " family=\"ipv6\"" : " family=\"ipv4\"");
+                }
+
+                if (from != "" && !from.contains ("Anywhere")) {
+                    builder.append_printf (" source address=\"%s\"", from);
+                }
+
+                if (to != "" && !to.contains ("Anywhere")) {
+                    builder.append_printf (" destination address=\"%s\"", to);
+                }
+
+                if (to_ports != "") {
+                    builder.append_printf (" port port=\"%s\" protocol=\"%s\"", to_ports.replace (":", "-"), proto);
+                } else {
+                    builder.append_printf (" protocol value=\"%s\"", proto);
+                }
+
+                switch (action) {
+                    case Action.DENY:
+                        builder.append (" drop");
+                        break;
+                    case Action.REJECT:
+                        builder.append (" reject");
+                        break;
+                    default:
+                        builder.append (" accept");
+                        break;
+                }
+
+                result += builder.str;
+            }
+
+            return result;
+        }
+
+        private static string? match_attribute (string rule, string pattern) {
+            try {
+                MatchInfo info;
+                var regex = new Regex (pattern);
+                if (regex.match (rule, 0, out info)) {
+                    return info.fetch (1);
+                }
+            } catch (Error e) {
+                warning ("Invalid pattern %s: %s", pattern, e.message);
+            }
+
+            return null;
+        }
+
+        /* Parses a rich rule as returned by firewalld. Returns null for rules this panel can't represent
+         * (services, ICMP, forwards, logging, ...). */
+        public static Rule? parse_rich_rule (string rich_rule, Direction direction) {
+            var rule = new Rule ();
+            rule.direction = direction;
+            rule.raw_rich_rules = { rich_rule };
+
+            var port = match_attribute (rich_rule, """port port="([^"]+)"""");
+            if (port == null || " service name" in rich_rule || " icmp" in rich_rule ||
+                " forward-port" in rich_rule || " masquerade" in rich_rule || " log" in rich_rule) {
+                return null;
+            }
+
+            if (rich_rule.has_suffix (" drop")) {
+                rule.action = Action.DENY;
+            } else if (rich_rule.has_suffix (" reject") || " reject " in rich_rule) {
+                rule.action = Action.REJECT;
+            } else if (rich_rule.has_suffix (" accept")) {
+                rule.action = Action.ALLOW;
+            } else {
+                return null;
+            }
+
+            var family = match_attribute (rich_rule, """family="(ipv[46])"""");
+            rule.version = family == "ipv4" ? Version.IPV4 : (family == "ipv6" ? Version.IPV6 : Version.BOTH);
+            rule.from = match_attribute (rich_rule, """source address="([^"]+)"""") ?? "";
+            rule.to = match_attribute (rich_rule, """destination address="([^"]+)"""") ?? "";
+            rule.to_ports = port;
+            rule.protocol = protocol_from_string (match_attribute (rich_rule, """port port="[^"]+" protocol="([^"]+)"""") ?? "");
+
+            return rule;
+        }
+    }
+}
