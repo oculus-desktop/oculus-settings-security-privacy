@@ -28,7 +28,7 @@ namespace SecurityPrivacy.FirewallHelpers {
     private const string EGRESS_POLICY = "oculus-egress";
 
     // Rules that must win over a plain allow rule in the same zone/policy
-    private const int DENY_PRIORITY = -10;
+    public const int DENY_PRIORITY = -10;
 
     private DBusConnection? system_bus = null;
 
@@ -111,13 +111,53 @@ namespace SecurityPrivacy.FirewallHelpers {
 
     /* --- Rules --- */
 
-    private string get_default_zone () {
+    public string get_default_zone () {
         var result = firewalld ("", "getDefaultZone", null);
         if (result == null) {
             return "public";
         }
 
         return result.get_child_value (0).get_string ();
+    }
+
+    /* All zones known to the running firewall. */
+    public string[] get_zones () {
+        var result = firewalld ("", "getZones", null);
+        return result != null ? result.get_child_value (0).dup_strv () : new string[0];
+    }
+
+    /* Zones that currently have interfaces or sources assigned. */
+    private string[] get_active_zones () {
+        string[] zones = {};
+        var result = firewalld ("", "getActiveZones", null);
+        if (result != null) {
+            var dict = result.get_child_value (0);
+            for (size_t i = 0; i < dict.n_children (); i++) {
+                zones += dict.get_child_value (i).get_child_value (0).get_string ();
+            }
+        }
+
+        if (zones.length == 0) {
+            zones += get_default_zone ();
+        }
+
+        return zones;
+    }
+
+    /* Predefined firewalld services (ssh, samba, ...), for the service picker. */
+    public string[] get_services () {
+        var result = firewalld ("", "listServices", null);
+        if (result == null) {
+            return new string[0];
+        }
+
+        var services = result.get_child_value (0).dup_strv ();
+        qsort_with_data<string> (services, sizeof (string), (a, b) => strcmp (a, b));
+        return services;
+    }
+
+    public bool is_running () {
+        return get_status ();
     }
 
     private bool egress_policy_exists () {
@@ -163,31 +203,46 @@ namespace SecurityPrivacy.FirewallHelpers {
             return rules;
         }
 
-        var zone = get_default_zone ();
-
-        // Plain ports opened in the default zone
-        var ports = firewalld ("zone", "getPorts", new Variant ("(s)", zone));
-        if (ports != null) {
-            var iter = ports.get_child_value (0).iterator ();
-            Variant? port_entry = null;
-            while ((port_entry = iter.next_value ()) != null) {
-                var rule = new Rule ();
-                rule.action = Rule.Action.ALLOW;
-                rule.direction = Rule.Direction.IN;
-                rule.version = Rule.Version.BOTH;
-                rule.to_ports = port_entry.get_child_value (0).get_string ();
-                rule.protocol = Rule.protocol_from_string (port_entry.get_child_value (1).get_string ());
-                rule.plain_port = true;
-                rules.add (rule);
-            }
-        }
-
-        var zone_rules = firewalld ("zone", "getRichRules", new Variant ("(s)", zone));
-        if (zone_rules != null) {
-            foreach (unowned var line in zone_rules.get_child_value (0).get_strv ()) {
-                var rule = Rule.parse_rich_rule (line, Rule.Direction.IN);
-                if (rule != null) {
+        foreach (var zone in get_active_zones ()) {
+            // Plain ports opened in the zone
+            var ports = firewalld ("zone", "getPorts", new Variant ("(s)", zone));
+            if (ports != null) {
+                var iter = ports.get_child_value (0).iterator ();
+                Variant? port_entry = null;
+                while ((port_entry = iter.next_value ()) != null) {
+                    var rule = new Rule ();
+                    rule.zone = zone;
+                    rule.action = Rule.Action.ALLOW;
+                    rule.direction = Rule.Direction.IN;
+                    rule.version = Rule.Version.BOTH;
+                    rule.to_ports = port_entry.get_child_value (0).get_string ();
+                    rule.protocol = Rule.protocol_from_string (port_entry.get_child_value (1).get_string ());
+                    rule.plain_port = true;
                     rules.add (rule);
+                }
+            }
+
+            var services = firewalld ("zone", "getServices", new Variant ("(s)", zone));
+            if (services != null) {
+                foreach (unowned var service in services.get_child_value (0).get_strv ()) {
+                    var rule = new Rule ();
+                    rule.zone = zone;
+                    rule.service = service;
+                    rule.action = Rule.Action.ALLOW;
+                    rule.direction = Rule.Direction.IN;
+                    rule.protocol = Rule.Protocol.BOTH;
+                    rules.add (rule);
+                }
+            }
+
+            var zone_rules = firewalld ("zone", "getRichRules", new Variant ("(s)", zone));
+            if (zone_rules != null) {
+                foreach (unowned var line in zone_rules.get_child_value (0).get_strv ()) {
+                    var rule = Rule.parse_rich_rule (line, Rule.Direction.IN);
+                    if (rule != null) {
+                        rule.zone = zone;
+                        rules.add (rule);
+                    }
                 }
             }
         }
@@ -208,9 +263,11 @@ namespace SecurityPrivacy.FirewallHelpers {
     }
 
     public void remove_rule (Rule rule) {
-        var zone = get_default_zone ();
+        var zone = rule.zone != "" ? rule.zone : get_default_zone ();
 
-        if (rule.plain_port) {
+        if (rule.service != "") {
+            firewalld ("zone", "removeService", new Variant ("(ss)", zone, rule.service));
+        } else if (rule.plain_port) {
             foreach (var protocol in rule.get_protocol_names ()) {
                 firewalld ("zone", "removePort", new Variant ("(sss)", zone, rule.to_ports, protocol));
             }
@@ -228,7 +285,13 @@ namespace SecurityPrivacy.FirewallHelpers {
     }
 
     public void add_rule (Rule rule) {
-        var zone = get_default_zone ();
+        var zone = rule.zone != "" ? rule.zone : get_default_zone ();
+
+        if (rule.service != "") {
+            firewalld ("zone", "addService", new Variant ("(ssi)", zone, rule.service, 0));
+            firewalld ("", "runtimeToPermanent", null);
+            return;
+        }
 
         if (rule.direction == Rule.Direction.OUT && !ensure_egress_policy ()) {
             warning ("Unable to create the outgoing firewall policy");
@@ -278,6 +341,12 @@ namespace SecurityPrivacy.FirewallHelpers {
         public string to = "";
         public string from = "";
         public Version version = Version.BOTH;
+        // Zone the rule lives in; empty means the default zone. Ignored for outgoing rules (policy).
+        public string zone = "";
+        // A predefined firewalld service (zone.addService), instead of ports
+        public string service = "";
+        // Rich rule priority: lower is evaluated first. Deny/reject rules default to DENY_PRIORITY in the UI.
+        public int priority = 0;
         // A port opened directly with zone.addPort (not a rich rule)
         public bool plain_port = false;
         // The rule exactly as firewalld reported it, used to remove it again
@@ -319,8 +388,8 @@ namespace SecurityPrivacy.FirewallHelpers {
             foreach (var proto in get_protocol_names ()) {
                 var builder = new StringBuilder ("rule");
 
-                if (action != Action.ALLOW) {
-                    builder.append_printf (" priority=\"%d\"", DENY_PRIORITY);
+                if (priority != 0) {
+                    builder.append_printf (" priority=\"%d\"", priority);
                 }
 
                 if (version == Version.IPV4) {
@@ -407,6 +476,7 @@ namespace SecurityPrivacy.FirewallHelpers {
             rule.from = match_attribute (rich_rule, """source address="([^"]+)"""") ?? "";
             rule.to = match_attribute (rich_rule, """destination address="([^"]+)"""") ?? "";
             rule.to_ports = port;
+            rule.priority = int.parse (match_attribute (rich_rule, """priority="(-?\d+)"""") ?? "0");
             rule.protocol = protocol_from_string (match_attribute (rich_rule, """port port="[^"]+" protocol="([^"]+)"""") ?? "");
 
             return rule;
