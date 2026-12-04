@@ -478,7 +478,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             };
 
             policy_combobox.changed.connect (() => {
-                priority_spin.value = policy_combobox.active == 0 ? 0 : FirewallHelpers.Rule.DENY_PRIORITY;
+                priority_spin.value = policy_combobox.active == 0 ? 0 : FirewallHelpers.DENY_PRIORITY;
             });
 
             var ports_entry = new Gtk.Entry () {
