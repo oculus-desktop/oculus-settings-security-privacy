@@ -32,6 +32,9 @@ namespace SecurityPrivacy.FirewallHelpers {
 
     private DBusConnection? system_bus = null;
 
+    // Message of the most recent failed D-Bus call; the panel shows it and clears it
+    public string? last_error = null;
+
     private DBusConnection? get_bus () {
         if (system_bus == null) {
             try {
@@ -59,6 +62,8 @@ namespace SecurityPrivacy.FirewallHelpers {
             );
         } catch (Error e) {
             warning ("%s.%s failed: %s", iface, method, e.message);
+            GLib.DBusError.strip_remote_error (e);
+            last_error = e.message;
             return null;
         }
     }

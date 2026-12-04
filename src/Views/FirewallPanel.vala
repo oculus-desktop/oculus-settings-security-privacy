@@ -22,6 +22,8 @@
 public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     private Gtk.Frame frame;
     private Gtk.InfoBar stopped_infobar;
+    private Gtk.InfoBar error_infobar;
+    private Gtk.Label error_label;
     private Gtk.Button unlock_button;
     private Gtk.ListStore list_store;
     private Gtk.TreeView view;
@@ -63,6 +65,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         status_switch.notify["active"].connect (() => {
             if (!loading) {
                 FirewallHelpers.set_status (status_switch.active);
+                report_helper_errors ();
             }
             update_status ();
         });
@@ -76,7 +79,6 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     private async void on_unlock_button_clicked () {
         var has_permission = yield get_permission ();
         if (!has_permission) {
-            critical ("Couldn't unlock firewall panel: no permission");
             return;
         }
 
@@ -90,15 +92,21 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         update_status ();
     }
 
+    // firewalld authorizes its own D-Bus methods with polkit. "all" implies the config,
+    // config.info, info, direct and policies actions that the calls in FirewallHelpers need,
+    // so unlocking once here covers every later call (auth_admin_keep) without more prompts.
+    private const string FIREWALLD_POLKIT_ACTION = "org.fedoraproject.FirewallD1.all";
+
     private async bool get_permission () {
         if (permission == null) {
             try {
                 permission = yield new Polkit.Permission (
-                    "io.elementary.settings.security-privacy",
+                    FIREWALLD_POLKIT_ACTION,
                     new Polkit.UnixProcess (Posix.getpid ())
                 );
             } catch (Error e) {
                 critical (e.message);
+                show_error (_("Couldn't check the permission to change the firewall: %s").printf (e.message));
                 return false;
             }
         }
@@ -107,12 +115,30 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             try {
                 yield permission.acquire_async ();
             } catch (Error e) {
-                critical (e.message);
+                // The user dismissing the authentication dialog is not an error worth reporting
+                if (!(e is GLib.IOError.CANCELLED) && !(e is GLib.IOError.FAILED_HANDLED)) {
+                    critical (e.message);
+                    show_error (_("Couldn't unlock the firewall settings: %s").printf (e.message));
+                }
+
                 return false;
             }
         }
 
         return true;
+    }
+
+    private void show_error (string message) {
+        error_label.label = message;
+        error_infobar.revealed = true;
+    }
+
+    // Shows (and clears) the last firewalld/systemd D-Bus failure, if any
+    private void report_helper_errors () {
+        if (FirewallHelpers.last_error != null) {
+            show_error (_("The firewall couldn't be changed: %s").printf (FirewallHelpers.last_error));
+            FirewallHelpers.last_error = null;
+        }
     }
 
     private void load_disabled_rules () {
@@ -182,10 +208,12 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     private void disable_rule (FirewallHelpers.Rule rule) {
         save_disabled_rules (rule);
         FirewallHelpers.remove_rule (rule);
+        report_helper_errors ();
     }
 
     private void enable_rule (string hash) {
         FirewallHelpers.add_rule (disabled_rules.get (hash));
+        report_helper_errors ();
         delete_disabled_rule (hash);
     }
 
@@ -373,7 +401,23 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             status_switch.active = true;
         });
 
+        error_label = new Gtk.Label ("") {
+            wrap = true,
+            xalign = 0
+        };
+
+        error_infobar = new Gtk.InfoBar () {
+            message_type = ERROR,
+            revealed = false,
+            show_close_button = true
+        };
+        error_infobar.add_child (error_label);
+        error_infobar.response.connect (() => {
+            error_infobar.revealed = false;
+        });
+
         var page_box = new Gtk.Box (VERTICAL, 12);
+        page_box.append (error_infobar);
         page_box.append (stopped_infobar);
         page_box.append (frame);
 
@@ -592,6 +636,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                 }
 
                 FirewallHelpers.add_rule (rule);
+                report_helper_errors ();
                 add_popover.popdown ();
                 show_rules ();
             });
@@ -611,6 +656,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             list_store.get_value (iter, Columns.ENABLED, out active);
             if (active.get_boolean ()) {
                 FirewallHelpers.remove_rule (rule);
+                report_helper_errors ();
             } else {
                 delete_disabled_rule (gen_hash);
             }

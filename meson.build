@@ -20,7 +20,6 @@ switchboard_plugsdir = switchboard_dep.get_variable('plugsdir', pkgconfig_define
 pkgdatadir = switchboard_plugsdir / 'personal'
 
 polkit_dep = dependency('polkit-gobject-1')
-polkit_actiondir = polkit_dep.get_variable('actiondir', pkgconfig_define: ['prefix', prefix])
 
 add_project_arguments(
     '-DGETTEXT_PACKAGE="@0@"'.format(gettext_name),
