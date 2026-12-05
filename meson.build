@@ -2,14 +2,14 @@ project(
     'security-privacy',
     'vala', 'c',
     meson_version: '>= 0.58.0',
-    version: '8.0.2'
+    version: '27.0'
 )
 
 gnome = import('gnome')
 
 i18n = import('i18n')
 
-gettext_name = 'io.elementary.settings.' + meson.project_name()
+gettext_name = 'com.oculusdesktop.settings.' + meson.project_name()
 
 prefix = get_option('prefix')
 datadir = prefix / get_option('datadir')
