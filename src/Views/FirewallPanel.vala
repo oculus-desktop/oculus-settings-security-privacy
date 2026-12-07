@@ -20,33 +20,32 @@
  */
 
 public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
-    private Gtk.Frame frame;
-    private Gtk.InfoBar stopped_infobar;
-    private Gtk.InfoBar error_infobar;
-    private Gtk.Label error_label;
+    private const string TAILNET_RANGE = "100.64.0.0/10";
+
+    private Adw.Banner error_banner;
+    private Adw.Banner stopped_banner;
+    private Gtk.Box content;
     private Gtk.Button unlock_button;
-    private Gtk.ListStore list_store;
-    private Gtk.TreeView view;
     private bool loading = false;
     private bool unlocked = false;
-    private Gtk.Button remove_button;
     private Settings settings;
     private Gee.HashMap<string, FirewallHelpers.Rule> disabled_rules;
     private Polkit.Permission? permission;
 
-    private enum Columns {
-        ACTION,
-        PROTOCOL,
-        DIRECTION,
-        TO,
-        FROM,
-        V6,
-        ENABLED,
-        RULE,
-        ZONE,
-        PRIORITY,
-        N_COLUMNS
-    }
+    private Adw.PreferencesGroup overview_group;
+    private Adw.ComboRow zone_row;
+    private Adw.SwitchRow panic_row;
+    private Adw.SwitchRow log_row;
+    private Adw.PreferencesGroup tailscale_group;
+    private Adw.SwitchRow tailnet_row;
+    private Adw.PreferencesGroup networks_group;
+    private Adw.PreferencesGroup services_group;
+    private Adw.PreferencesGroup rules_group;
+    private Gtk.Widget[] dynamic_rows = {};
+    private Gtk.Widget[] network_rows = {};
+    private Gtk.Widget[] service_rows = {};
+    private Gtk.Widget[] rule_rows = {};
+    private string[] zone_names = {};
 
     public FirewallPanel () {
         Object (
@@ -70,10 +69,132 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             update_status ();
         });
 
-        create_treeview ();
+        build_ui ();
 
         unlock_button = add_button (_("Unlock"));
         unlock_button.clicked.connect (on_unlock_button_clicked);
+    }
+
+    private void build_ui () {
+        error_banner = new Adw.Banner ("") {
+            button_label = _("Dismiss"),
+            revealed = false
+        };
+        error_banner.button_clicked.connect (() => error_banner.revealed = false);
+
+        stopped_banner = new Adw.Banner (_("The firewall service isn't running")) {
+            button_label = _("Start"),
+            revealed = false
+        };
+        stopped_banner.button_clicked.connect (() => status_switch.active = true);
+
+        // Overview: how the whole firewall behaves
+        zone_row = new Adw.ComboRow () {
+            title = _("Default Protection"),
+            subtitle = _("How strictly networks without their own setting are protected")
+        };
+        zone_row.notify["selected"].connect (() => {
+            if (loading || zone_row.selected >= zone_names.length) {
+                return;
+            }
+            FirewallHelpers.set_default_zone (zone_names[zone_row.selected]);
+            report_helper_errors ();
+            refresh_sections ();
+        });
+
+        panic_row = new Adw.SwitchRow () {
+            title = _("Block All Traffic"),
+            subtitle = _("Cut every connection in and out, for example when you suspect an attack. Turn it off to return to normal.")
+        };
+        panic_row.notify["active"].connect (() => {
+            if (!loading) {
+                FirewallHelpers.set_panic_mode (panic_row.active);
+                report_helper_errors ();
+            }
+        });
+
+        log_row = new Adw.SwitchRow () {
+            title = _("Log Blocked Connections"),
+            subtitle = _("Record refused connections in the system log")
+        };
+        log_row.notify["active"].connect (() => {
+            if (!loading) {
+                FirewallHelpers.set_log_denied (log_row.active);
+                report_helper_errors ();
+            }
+        });
+
+        overview_group = new Adw.PreferencesGroup ();
+        overview_group.add (zone_row);
+        overview_group.add (panic_row);
+        overview_group.add (log_row);
+
+        // Tailscale: its own zone, so the tailnet can be trusted without opening anything to the local network
+        tailnet_row = new Adw.SwitchRow () {
+            title = _("Allow Connections From Your Tailnet"),
+            subtitle = _("Devices signed in to your Tailscale network can reach this computer. Tailscale already limits who they are.")
+        };
+        tailnet_row.notify["active"].connect (() => {
+            if (!loading) {
+                FirewallHelpers.set_zone_target (FirewallHelpers.TAILSCALE_ZONE, tailnet_row.active ? "ACCEPT" : "default");
+                report_helper_errors ();
+                refresh_sections ();
+            }
+        });
+
+        tailscale_group = new Adw.PreferencesGroup () {
+            title = _("Tailscale"),
+            visible = false
+        };
+        tailscale_group.add (tailnet_row);
+
+        networks_group = new Adw.PreferencesGroup () {
+            title = _("Networks"),
+            description = _("Choose how much each connection is trusted. A home network can allow more than a café.")
+        };
+
+        services_group = new Adw.PreferencesGroup () {
+            title = _("Allowed Services"),
+            description = _("Apps and features other devices may connect to on this computer")
+        };
+
+        rules_group = new Adw.PreferencesGroup () {
+            title = _("Custom Rules"),
+            description = _("Allow or block specific ports, incoming or outgoing")
+        };
+
+        var add_rule_button = new Gtk.Button.with_label (_("Add Rule…")) {
+            valign = CENTER
+        };
+        add_rule_button.clicked.connect (show_add_rule_dialog);
+        rules_group.header_suffix = add_rule_button;
+
+        content = new Gtk.Box (VERTICAL, 24) {
+            margin_top = 12,
+            margin_bottom = 12,
+            margin_start = 12,
+            margin_end = 12,
+            sensitive = false
+        };
+        content.append (overview_group);
+        content.append (tailscale_group);
+        content.append (networks_group);
+        content.append (services_group);
+        content.append (rules_group);
+
+        var page_box = new Gtk.Box (VERTICAL, 0);
+        page_box.append (error_banner);
+        page_box.append (stopped_banner);
+        page_box.append (new Gtk.ScrolledWindow () {
+            child = new Adw.Clamp () {
+                child = content,
+                maximum_size = 720
+            },
+            vexpand = true
+        });
+
+        child = page_box;
+        show_end_title_buttons = true;
     }
 
     private async void on_unlock_button_clicked () {
@@ -85,7 +206,6 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         unlock_button.sensitive = false;
         loading = true;
         status_switch.active = FirewallHelpers.get_status ();
-        remove_button.sensitive = false;
         loading = false;
         status_switch.sensitive = true;
         unlocked = true;
@@ -129,8 +249,8 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     }
 
     private void show_error (string message) {
-        error_label.label = message;
-        error_infobar.revealed = true;
+        error_banner.title = message;
+        error_banner.revealed = true;
     }
 
     // Shows (and clears) the last firewalld/systemd D-Bus failure, if any
@@ -192,19 +312,6 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                r.priority.to_string ();
     }
 
-    private void show_rules () {
-        list_store.clear ();
-        remove_button.sensitive = false;
-        foreach (var rule in FirewallHelpers.get_rules ()) {
-            add_rule (rule);
-        }
-
-        load_disabled_rules ();
-        foreach (var rule in disabled_rules.entries) {
-            add_rule (rule.value, false, rule.key);
-        }
-    }
-
     private void disable_rule (FirewallHelpers.Rule rule) {
         save_disabled_rules (rule);
         FirewallHelpers.remove_rule (rule);
@@ -240,21 +347,191 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         load_disabled_rules ();
     }
 
-    public void add_rule (FirewallHelpers.Rule rule, bool enabled = true, string hash = "") {
-        string action = _("Unknown");
+    /* Reads firewalld again and rebuilds every section, so the page always shows what is really configured. */
+    private void refresh_sections () {
+        loading = true;
+
+        // Default protection
+        var default_zone = FirewallHelpers.get_default_zone ();
+        zone_names = FirewallHelpers.get_zones ();
+        var zone_model = new Gtk.StringList (null);
+        uint selected = 0;
+        for (uint i = 0; i < zone_names.length; i++) {
+            var short_name = FirewallHelpers.get_zone_text (zone_names[i], "short");
+            zone_model.append (short_name != "" ? short_name : zone_names[i]);
+            if (zone_names[i] == default_zone) {
+                selected = i;
+            }
+        }
+        zone_row.model = zone_model;
+        zone_row.selected = selected;
+
+        var description = FirewallHelpers.get_zone_text (default_zone, "description");
+        zone_row.subtitle = description != "" ? description : _("How strictly networks without their own setting are protected");
+
+        panic_row.active = FirewallHelpers.get_panic_mode ();
+        log_row.active = FirewallHelpers.get_log_denied ();
+
+        // Tailscale
+        var has_tailscale = FirewallHelpers.zone_exists (FirewallHelpers.TAILSCALE_ZONE);
+        tailscale_group.visible = has_tailscale;
+        if (has_tailscale) {
+            tailnet_row.active = FirewallHelpers.get_zone_text (FirewallHelpers.TAILSCALE_ZONE, "target") == "ACCEPT";
+        }
+
+        // Networks → zones
+        foreach (var row in network_rows) {
+            networks_group.remove (row);
+        }
+        network_rows = {};
+
+        foreach (var info in FirewallHelpers.get_active_zone_infos ()) {
+            foreach (var interface_name in info.interfaces) {
+                if (interface_name == FirewallHelpers.TAILSCALE_INTERFACE) {
+                    continue; // Controlled by the Tailscale switch above
+                }
+                add_network_row (interface_name, info.name);
+            }
+        }
+        networks_group.visible = network_rows.length > 0;
+
+        // Services allowed in the default zone
+        foreach (var row in service_rows) {
+            services_group.remove (row);
+        }
+        service_rows = {};
+
+        foreach (var service in FirewallHelpers.get_zone_services (default_zone)) {
+            add_service_row (default_zone, service);
+        }
+        add_service_picker (default_zone);
+
+        // Rules
+        foreach (var row in rule_rows) {
+            rules_group.remove (row);
+        }
+        rule_rows = {};
+
+        foreach (var rule in FirewallHelpers.get_rules ()) {
+            // Plain services are listed above, not as rules
+            if (rule.service == "") {
+                add_rule_row (rule, true, "");
+            }
+        }
+
+        load_disabled_rules ();
+        foreach (var entry in disabled_rules.entries) {
+            add_rule_row (entry.value, false, entry.key);
+        }
+
+        loading = false;
+    }
+
+    private void add_network_row (string interface_name, string zone) {
+        var row = new Adw.ComboRow () {
+            title = interface_name,
+            model = new Gtk.StringList (null)
+        };
+
+        var model = (Gtk.StringList) row.model;
+        uint selected = 0;
+        for (uint i = 0; i < zone_names.length; i++) {
+            var short_name = FirewallHelpers.get_zone_text (zone_names[i], "short");
+            model.append (short_name != "" ? short_name : zone_names[i]);
+            if (zone_names[i] == zone) {
+                selected = i;
+            }
+        }
+        row.selected = selected;
+        row.subtitle = FirewallHelpers.get_zone_text (zone, "description");
+
+        row.notify["selected"].connect (() => {
+            if (loading || row.selected >= zone_names.length) {
+                return;
+            }
+            FirewallHelpers.set_interface_zone (interface_name, zone_names[row.selected]);
+            report_helper_errors ();
+            refresh_sections ();
+        });
+
+        networks_group.add (row);
+        network_rows += row;
+    }
+
+    private void add_service_row (string zone, string service) {
+        var title = FirewallHelpers.get_service_text (service, "short");
+        var row = new Adw.ActionRow () {
+            title = title != "" ? title : service,
+            subtitle = FirewallHelpers.get_service_text (service, "description")
+        };
+
+        var remove = new Gtk.Button.from_icon_name ("user-trash-symbolic") {
+            valign = CENTER,
+            tooltip_text = _("Stop Allowing"),
+            has_frame = false
+        };
+        remove.clicked.connect (() => {
+            FirewallHelpers.set_zone_service (zone, service, false);
+            report_helper_errors ();
+            refresh_sections ();
+        });
+        row.add_suffix (remove);
+
+        services_group.add (row);
+        service_rows += row;
+    }
+
+    /* One row to open another service: firewalld ships a catalog (ssh, samba, kdeconnect, ...) so users never need to
+     * know port numbers. */
+    private void add_service_picker (string zone) {
+        var enabled = new Gee.HashSet<string> ();
+        foreach (var service in FirewallHelpers.get_zone_services (zone)) {
+            enabled.add (service);
+        }
+
+        var names = new Gee.ArrayList<string> ();
+        var labels = new Gtk.StringList (null);
+        labels.append (_("Choose a service…"));
+        foreach (var service in FirewallHelpers.get_services ()) {
+            if (!(service in enabled)) {
+                var title = FirewallHelpers.get_service_text (service, "short");
+                labels.append (title != "" ? title : service);
+                names.add (service);
+            }
+        }
+
+        var picker = new Adw.ComboRow () {
+            title = _("Allow Another Service"),
+            model = labels
+        };
+        picker.notify["selected"].connect (() => {
+            if (loading || picker.selected == 0 || picker.selected > names.size) {
+                return;
+            }
+            FirewallHelpers.set_zone_service (zone, names[(int) picker.selected - 1], true);
+            report_helper_errors ();
+            refresh_sections ();
+        });
+
+        services_group.add (picker);
+        service_rows += picker;
+    }
+
+    private string describe_rule (FirewallHelpers.Rule rule) {
+        string verb;
         switch (rule.action) {
             case ALLOW:
-                action = _("Allow");
+                verb = _("Allow");
                 break;
             case DENY:
-                action = _("Deny");
+                verb = _("Block");
                 break;
-            case REJECT:
-                action = _("Reject");
+            default:
+                verb = _("Reject");
                 break;
         }
 
-        string protocol = _("Unknown");
+        string protocol;
         switch (rule.protocol) {
             case UDP:
                 protocol = "UDP";
@@ -262,416 +539,278 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             case TCP:
                 protocol = "TCP";
                 break;
-            case BOTH:
+            default:
                 protocol = "TCP/UDP";
                 break;
         }
 
-        string direction = _("Unknown");
-        if (rule.direction == IN) {
-            direction = _("In");
-        } else if (rule.direction == OUT) {
-            direction = _("Out");
-        }
-
-        string version = _("Unknown");
-        if (rule.version == IPV6) {
-            version = "IPv6";
-        } else if (rule.version == IPV4) {
-            version = "IPv4";
-        }
-
-        string from = "";
-        string to = "";
-        if (rule.from_ports != "") {
-            if (rule.from_ports.contains (":") || rule.from_ports.contains (",")) {
-                from = _("%s Ports %s").printf (rule.from, rule.from_ports.replace (":", "-"));
-            } else {
-                from = _("%s Port %s").printf (rule.from, rule.from_ports.replace (":", "-"));
-            }
+        var ports = rule.to_ports.replace (":", "–");
+        string what;
+        if (ports == "") {
+            what = protocol;
+        } else if (ports.contains ("–") || ports.contains (",")) {
+            what = _("%s ports %s").printf (protocol, ports);
         } else {
-            from = rule.from;
+            what = _("%s port %s").printf (protocol, ports);
         }
 
-        if (rule.service != "") {
-            to = _("Service %s").printf (rule.service);
-        } else if (rule.to_ports != "") {
-            if (rule.to_ports.contains (":") || rule.to_ports.contains (",")) {
-                to = _("%s Ports %s").printf (rule.to, rule.to_ports.replace (":", "-"));
-            } else {
-                to = _("%s Port %s").printf (rule.to, rule.to_ports.replace (":", "-"));
-            }
-        } else {
-            to = rule.to;
+        var direction = rule.direction == OUT ? _("outgoing") : _("incoming");
+        string who = "";
+        if (rule.from == TAILNET_RANGE) {
+            who = _(" from your tailnet");
+        } else if (rule.from != "") {
+            who = _(" from %s").printf (rule.from);
         }
 
-        Gtk.TreeIter iter;
-        list_store.append (out iter);
-        list_store.set (iter, Columns.ACTION, action, Columns.PROTOCOL, protocol,
-                Columns.DIRECTION, direction, Columns.V6, version, Columns.ENABLED, enabled,
-                Columns.RULE, rule, Columns.TO, to.strip (), Columns.FROM, from.strip (),
-                Columns.ZONE, rule.direction == OUT ? _("Outgoing") : (rule.zone != "" ? rule.zone : FirewallHelpers.get_default_zone ()),
-                Columns.PRIORITY, rule.service != "" ? "" : rule.priority.to_string ());
+        return _("%s %s %s%s").printf (verb, direction, what, who);
     }
 
-    private void create_treeview () {
-        list_store = new Gtk.ListStore (Columns.N_COLUMNS, typeof (string),
-                                                           typeof (string),
-                                                           typeof (string),
-                                                           typeof (string),
-                                                           typeof (string),
-                                                           typeof (string),
-                                                           typeof (bool),
-                                                           typeof (FirewallHelpers.Rule),
-                                                           typeof (string),
-                                                           typeof (string));
+    private void add_rule_row (FirewallHelpers.Rule rule, bool enabled, string hash) {
+        var details = new Gee.ArrayList<string> ();
+        if (rule.direction != OUT) {
+            details.add (rule.zone != "" ? rule.zone : FirewallHelpers.get_default_zone ());
+        }
+        if (rule.version == IPV4) {
+            details.add ("IPv4");
+        } else if (rule.version == IPV6) {
+            details.add ("IPv6");
+        }
+        if (rule.priority != 0) {
+            details.add (_("Priority %d").printf (rule.priority));
+        }
 
-        // The View:
-        view = new Gtk.TreeView.with_model (list_store) {
-            activate_on_single_click = true,
-            hexpand = true,
-            vexpand = true
+        var row = new Adw.ActionRow () {
+            title = describe_rule (rule),
+            subtitle = string.joinv (" · ", details.to_array ())
         };
 
-        var celltoggle = new Gtk.CellRendererToggle ();
-        var cell = new Gtk.CellRendererText ();
-        view.insert_column_with_attributes (-1, _("Enabled"), celltoggle, "active", Columns.ENABLED);
-        view.insert_column_with_attributes (-1, _("Version"), cell, "text", Columns.V6);
-        view.insert_column_with_attributes (-1, _("Action"), cell, "text", Columns.ACTION);
-        view.insert_column_with_attributes (-1, _("Protocol"), cell, "text", Columns.PROTOCOL);
-        view.insert_column_with_attributes (-1, _("Direction"), cell, "text", Columns.DIRECTION);
-        view.insert_column_with_attributes (-1, _("To"), cell, "text", Columns.TO);
-        view.insert_column_with_attributes (-1, _("From"), cell, "text", Columns.FROM);
-        view.insert_column_with_attributes (-1, _("Zone"), cell, "text", Columns.ZONE);
-        view.insert_column_with_attributes (-1, _("Priority"), cell, "text", Columns.PRIORITY);
-
-        celltoggle.toggled.connect ((path) => {
-            Value active;
-            Gtk.TreeIter iter;
-            list_store.get_iter (out iter, new Gtk.TreePath.from_string (path));
-            list_store.get_value (iter, Columns.ENABLED, out active);
-            var is_active = !active.get_boolean ();
-            list_store.set (iter, Columns.ENABLED, is_active);
-
-            Value rule_value;
-            list_store.get_value (iter, Columns.RULE, out rule_value);
-            FirewallHelpers.Rule rule = (FirewallHelpers.Rule)rule_value.get_object ();
-            string gen_hash = generate_hash_for_rule (rule);
-            if (is_active == false) {
-                disable_rule (rule);
+        var toggle = new Gtk.Switch () {
+            valign = CENTER,
+            active = enabled,
+            tooltip_text = _("Turn this rule on or off")
+        };
+        toggle.notify["active"].connect (() => {
+            if (loading) {
+                return;
+            }
+            if (toggle.active) {
+                enable_rule (generate_hash_for_rule (rule));
             } else {
-                enable_rule (gen_hash);
+                disable_rule (rule);
             }
-
+            refresh_sections ();
         });
+        row.add_suffix (toggle);
+        row.activatable_widget = toggle;
 
-        var add_button = new Gtk.Button.from_icon_name ("list-add-symbolic");
-
-        remove_button = new Gtk.Button.from_icon_name ("list-remove-symbolic") {
-            sensitive = false
+        var remove = new Gtk.Button.from_icon_name ("user-trash-symbolic") {
+            valign = CENTER,
+            tooltip_text = _("Delete Rule"),
+            has_frame = false
         };
-
-        var actionbar = new Gtk.ActionBar ();
-        actionbar.add_css_class (Granite.STYLE_CLASS_FLAT);
-        actionbar.pack_start (add_button);
-        actionbar.pack_start (remove_button);
-
-        var scrolled = new Gtk.ScrolledWindow () {
-            child = view
-        };
-
-        var view_box = new Gtk.Box (VERTICAL, 0);
-        view_box.append (scrolled);
-        view_box.append (actionbar);
-
-        frame = new Gtk.Frame (null) {
-            child = view_box,
-            sensitive = false
-        };
-
-        var start_button_label = new Gtk.Label (_("The firewall service isn't running"));
-
-        stopped_infobar = new Gtk.InfoBar () {
-            message_type = WARNING,
-            revealed = false
-        };
-        stopped_infobar.add_button (_("Start"), 0);
-        stopped_infobar.add_child (start_button_label);
-        stopped_infobar.response.connect (() => {
-            status_switch.active = true;
-        });
-
-        error_label = new Gtk.Label ("") {
-            wrap = true,
-            xalign = 0
-        };
-
-        error_infobar = new Gtk.InfoBar () {
-            message_type = ERROR,
-            revealed = false,
-            show_close_button = true
-        };
-        error_infobar.add_child (error_label);
-        error_infobar.response.connect (() => {
-            error_infobar.revealed = false;
-        });
-
-        var page_box = new Gtk.Box (VERTICAL, 12);
-        page_box.append (error_infobar);
-        page_box.append (stopped_infobar);
-        page_box.append (frame);
-
-        child = page_box;
-        show_end_title_buttons = true;
-
-        view.cursor_changed.connect (() => {
-            remove_button.sensitive = true;
-        });
-
-        add_button.clicked.connect (() => {
-            var policy_combobox = new Gtk.ComboBoxText ();
-            policy_combobox.append_text (_("Allow"));
-            policy_combobox.append_text (_("Deny"));
-            policy_combobox.append_text (_("Reject"));
-            policy_combobox.active = 0;
-
-            var policy_label = new Gtk.Label (_("Action:")) {
-                mnemonic_widget = policy_combobox,
-                xalign = 1
-            };
-
-            var protocol_combobox = new Gtk.ComboBoxText ();
-            protocol_combobox.append_text ("TCP");
-            protocol_combobox.append_text ("UDP");
-            protocol_combobox.active = 0;
-
-            var protocol_label = new Gtk.Label (_("Protocol:")) {
-                mnemonic_widget = protocol_combobox,
-                xalign = 1
-            };
-
-            var version_combobox = new Gtk.ComboBoxText ();
-            version_combobox.append_text ("IPv4");
-            version_combobox.append_text ("IPv6");
-            version_combobox.append_text (_("Both"));
-            version_combobox.active = 0;
-
-            var version_label = new Gtk.Label (_("Version:")) {
-                mnemonic_widget = version_combobox,
-                xalign = 1
-            };
-
-            var direction_combobox = new Gtk.ComboBoxText ();
-            direction_combobox.append_text (_("In"));
-            direction_combobox.append_text (_("Out"));
-            direction_combobox.active = 0;
-
-            var direction_label = new Gtk.Label (_("Direction:")) {
-                mnemonic_widget = direction_combobox,
-                xalign = 1
-            };
-
-            var service_combobox = new Gtk.ComboBoxText ();
-            service_combobox.append_text (_("Custom port"));
-            foreach (var service_name in FirewallHelpers.get_services ()) {
-                service_combobox.append_text (service_name);
-            }
-            service_combobox.active = 0;
-
-            var service_label = new Gtk.Label (_("Service:")) {
-                mnemonic_widget = service_combobox,
-                xalign = 1
-            };
-
-            var zone_combobox = new Gtk.ComboBoxText ();
-            var default_zone = FirewallHelpers.get_default_zone ();
-            var zone_index = 0;
-            foreach (var zone_name in FirewallHelpers.get_zones ()) {
-                if (zone_name == default_zone) {
-                    zone_index = zone_combobox.model.iter_n_children (null);
-                }
-                zone_combobox.append_text (zone_name);
-            }
-            zone_combobox.active = zone_index;
-
-            var zone_label = new Gtk.Label (_("Zone:")) {
-                mnemonic_widget = zone_combobox,
-                xalign = 1
-            };
-
-            // Advanced: firewalld evaluates lower priorities first, so deny rules default to -10
-            var priority_spin = new Gtk.SpinButton.with_range (-32768, 32767, 1) {
-                value = 0
-            };
-
-            var priority_label = new Gtk.Label (_("Priority:")) {
-                mnemonic_widget = priority_spin,
-                tooltip_text = _("Rules with a lower number are evaluated first"),
-                xalign = 1
-            };
-
-            var advanced_grid = new Gtk.Grid () {
-                column_spacing = 12,
-                row_spacing = 6
-            };
-            advanced_grid.attach (priority_label, 0, 0);
-            advanced_grid.attach (priority_spin, 1, 0);
-
-            var advanced_expander = new Gtk.Expander (_("Advanced")) {
-                child = advanced_grid
-            };
-
-            policy_combobox.changed.connect (() => {
-                priority_spin.value = policy_combobox.active == 0 ? 0 : FirewallHelpers.DENY_PRIORITY;
-            });
-
-            var ports_entry = new Gtk.Entry () {
-                input_purpose = NUMBER,
-                placeholder_text = _("%d or %d-%d").printf (80, 80, 85)
-            };
-
-            var ports_label = new Gtk.Label (_("Ports:")) {
-                mnemonic_widget = ports_entry,
-                xalign = 1
-            };
-
-            var do_add_button = new Gtk.Button.with_label (_("Add Rule")) {
-                halign = END,
-                hexpand = true,
-                margin_top = 6
-            };
-            do_add_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
-
-            var popover_grid = new Gtk.Grid () {
-                margin_top = 12,
-                margin_end = 12,
-                margin_start = 12,
-                margin_bottom = 12,
-                column_spacing = 12,
-                row_spacing = 6
-            };
-            popover_grid.attach (policy_label, 0, 0);
-            popover_grid.attach (policy_combobox, 1, 0);
-            popover_grid.attach (protocol_label, 0, 1);
-            popover_grid.attach (protocol_combobox, 1, 1);
-            popover_grid.attach (version_label, 0, 2);
-            popover_grid.attach (version_combobox, 1, 2);
-            popover_grid.attach (direction_label, 0, 3);
-            popover_grid.attach (direction_combobox, 1, 3);
-            popover_grid.attach (ports_label, 0, 4);
-            popover_grid.attach (ports_entry, 1, 4);
-            popover_grid.attach (service_label, 0, 5);
-            popover_grid.attach (service_combobox, 1, 5);
-            popover_grid.attach (zone_label, 0, 6);
-            popover_grid.attach (zone_combobox, 1, 6);
-            popover_grid.attach (advanced_expander, 0, 7, 2);
-            popover_grid.attach (do_add_button, 0, 8, 2);
-
-            // A predefined service always allows incoming traffic on its own ports
-            service_combobox.changed.connect (() => {
-                var is_service = service_combobox.active > 0;
-                ports_entry.sensitive = !is_service;
-                protocol_combobox.sensitive = !is_service;
-                version_combobox.sensitive = !is_service;
-                direction_combobox.sensitive = !is_service;
-                policy_combobox.sensitive = !is_service;
-                advanced_expander.sensitive = !is_service;
-                if (is_service) {
-                    policy_combobox.active = 0;
-                    direction_combobox.active = 0;
-                }
-            });
-
-            var add_popover = new Gtk.Popover () {
-                child = popover_grid
-            };
-            add_popover.set_parent (add_button);
-            add_popover.popup ();
-
-            do_add_button.clicked.connect (() => {
-                var rule = new FirewallHelpers.Rule ();
-
-                if (direction_combobox.active == 0) {
-                    rule.direction = IN;
-                } else {
-                    rule.direction = OUT;
-                }
-
-                if (protocol_combobox.active == 0) {
-                    rule.protocol = TCP;
-                } else {
-                    rule.protocol = UDP;
-                }
-
-                switch (policy_combobox.active) {
-                    case 0:
-                        rule.action = ALLOW;
-                        break;
-                    case 1:
-                        rule.action = DENY;
-                        break;
-                    case 2:
-                        rule.action = REJECT;
-                        break;
-                }
-
-                switch (version_combobox.active) {
-                    case 0:
-                        rule.version = IPV4;
-                        break;
-                    case 1:
-                        rule.version = IPV6;
-                        break;
-                    case 2:
-                        rule.version = BOTH;
-                        break;
-                }
-
-                rule.zone = zone_combobox.get_active_text () ?? "";
-                if (service_combobox.active > 0) {
-                    rule.service = service_combobox.get_active_text ();
-                } else {
-                    rule.to_ports = ports_entry.text.strip ();
-                    rule.priority = (int) priority_spin.value;
-                }
-
-                FirewallHelpers.add_rule (rule);
-                report_helper_errors ();
-                add_popover.popdown ();
-                show_rules ();
-            });
-        });
-
-        remove_button.clicked.connect (() => {
-            Gtk.TreePath path;
-            Gtk.TreeViewColumn column;
-            view.get_cursor (out path, out column);
-            Gtk.TreeIter iter;
-            list_store.get_iter (out iter, path);
-            Value val;
-            list_store.get_value (iter, Columns.RULE, out val);
-            var rule = (FirewallHelpers.Rule) val.get_object ();
-            string gen_hash = generate_hash_for_rule (rule);
-            Value active;
-            list_store.get_value (iter, Columns.ENABLED, out active);
-            if (active.get_boolean ()) {
+        remove.clicked.connect (() => {
+            if (toggle.active) {
                 FirewallHelpers.remove_rule (rule);
                 report_helper_errors ();
             } else {
-                delete_disabled_rule (gen_hash);
+                delete_disabled_rule (generate_hash_for_rule (rule));
             }
-            show_rules ();
+            refresh_sections ();
         });
+        row.add_suffix (remove);
+
+        rules_group.add (row);
+        rule_rows += row;
+    }
+
+    private void show_add_rule_dialog () {
+        var action_row = new Adw.ComboRow () {
+            title = _("Action"),
+            model = new Gtk.StringList ({ _("Allow"), _("Block"), _("Reject") })
+        };
+
+        var direction_row = new Adw.ComboRow () {
+            title = _("Direction"),
+            model = new Gtk.StringList ({ _("Incoming"), _("Outgoing") })
+        };
+
+        var service_names = new Gee.ArrayList<string> ();
+        var service_labels = new Gtk.StringList ({ _("A specific port") });
+        foreach (var service in FirewallHelpers.get_services ()) {
+            var title = FirewallHelpers.get_service_text (service, "short");
+            service_labels.append (title != "" ? title : service);
+            service_names.add (service);
+        }
+        var service_row = new Adw.ComboRow () {
+            title = _("Applies To"),
+            model = service_labels
+        };
+
+        var ports_row = new Adw.EntryRow () {
+            title = _("Ports (for example 8080 or 8000-8100)"),
+            input_purpose = Gtk.InputPurpose.FREE_FORM
+        };
+
+        var protocol_row = new Adw.ComboRow () {
+            title = _("Protocol"),
+            model = new Gtk.StringList ({ "TCP", "UDP" })
+        };
+
+        var from_row = new Adw.ComboRow () {
+            title = _("From"),
+            model = new Gtk.StringList ({ _("Anywhere"), _("Your tailnet"), _("A specific address") })
+        };
+
+        var address_row = new Adw.EntryRow () {
+            title = _("Address or network (for example 192.168.1.0/24)"),
+            visible = false
+        };
+
+        var version_row = new Adw.ComboRow () {
+            title = _("IP Version"),
+            model = new Gtk.StringList ({ "IPv4", "IPv6", _("Both") })
+        };
+
+        var zone_labels = new Gtk.StringList (null);
+        foreach (var zone in zone_names) {
+            var short_name = FirewallHelpers.get_zone_text (zone, "short");
+            zone_labels.append (short_name != "" ? short_name : zone);
+        }
+        var zone_row_dialog = new Adw.ComboRow () {
+            title = _("Network"),
+            subtitle = _("Which kind of network the rule applies to"),
+            model = zone_labels
+        };
+        var default_zone = FirewallHelpers.get_default_zone ();
+        for (uint i = 0; i < zone_names.length; i++) {
+            if (zone_names[i] == default_zone) {
+                zone_row_dialog.selected = i;
+            }
+        }
+
+        // firewalld evaluates lower priorities first, so block rules default to -10 to win over a plain allow
+        var priority_row = new Adw.SpinRow.with_range (-32768, 32767, 1) {
+            title = _("Priority"),
+            subtitle = _("Rules with a lower number are checked first"),
+            value = 0
+        };
+
+        var advanced = new Adw.ExpanderRow () {
+            title = _("Advanced")
+        };
+        advanced.add_row (version_row);
+        advanced.add_row (zone_row_dialog);
+        advanced.add_row (priority_row);
+
+        var group = new Adw.PreferencesGroup ();
+        group.add (action_row);
+        group.add (direction_row);
+        group.add (service_row);
+        group.add (ports_row);
+        group.add (protocol_row);
+        group.add (from_row);
+        group.add (address_row);
+        group.add (advanced);
+
+        action_row.notify["selected"].connect (() => {
+            priority_row.value = action_row.selected == 0 ? 0 : FirewallHelpers.DENY_PRIORITY;
+        });
+        from_row.notify["selected"].connect (() => {
+            address_row.visible = from_row.selected == 2;
+        });
+        // A predefined service only ever allows incoming traffic on its own ports
+        service_row.notify["selected"].connect (() => {
+            var is_service = service_row.selected > 0;
+            ports_row.visible = !is_service;
+            protocol_row.visible = !is_service;
+            from_row.sensitive = !is_service;
+            direction_row.sensitive = !is_service;
+            action_row.sensitive = !is_service;
+            if (is_service) {
+                action_row.selected = 0;
+                direction_row.selected = 0;
+                from_row.selected = 0;
+            }
+        });
+
+        var add_button = new Gtk.Button.with_label (_("Add Rule"));
+        add_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
+
+        var cancel_button = new Gtk.Button.with_label (_("Cancel"));
+
+        var header = new Adw.HeaderBar () {
+            show_end_title_buttons = false,
+            show_start_title_buttons = false
+        };
+        header.pack_start (cancel_button);
+        header.pack_end (add_button);
+
+        var toolbar = new Adw.ToolbarView () {
+            content = new Gtk.ScrolledWindow () {
+                child = new Gtk.Box (VERTICAL, 0) {
+                    margin_top = 12,
+                    margin_bottom = 12,
+                    margin_start = 12,
+                    margin_end = 12
+                },
+                propagate_natural_height = true
+            }
+        };
+        ((Gtk.Box) ((Gtk.ScrolledWindow) toolbar.content).child).append (group);
+        toolbar.add_top_bar (header);
+
+        var dialog = new Adw.Dialog () {
+            title = _("Add Rule"),
+            child = toolbar,
+            content_width = 480
+        };
+
+        cancel_button.clicked.connect (() => dialog.close ());
+        add_button.clicked.connect (() => {
+            var rule = new FirewallHelpers.Rule ();
+            rule.direction = direction_row.selected == 0 ? FirewallHelpers.Rule.Direction.IN : FirewallHelpers.Rule.Direction.OUT;
+            rule.action = (FirewallHelpers.Rule.Action) action_row.selected;
+            rule.zone = zone_names[zone_row_dialog.selected];
+
+            if (service_row.selected > 0) {
+                rule.service = service_names[(int) service_row.selected - 1];
+            } else {
+                var ports = ports_row.text.strip ().replace ("-", ":");
+                if (ports == "") {
+                    ports_row.add_css_class (Granite.STYLE_CLASS_ERROR);
+                    return;
+                }
+
+                rule.to_ports = ports;
+                rule.protocol = protocol_row.selected == 0 ? FirewallHelpers.Rule.Protocol.TCP : FirewallHelpers.Rule.Protocol.UDP;
+                rule.priority = (int) priority_row.value;
+                rule.version = (FirewallHelpers.Rule.Version) version_row.selected;
+
+                if (from_row.selected == 1) {
+                    rule.from = TAILNET_RANGE;
+                    rule.version = FirewallHelpers.Rule.Version.IPV4;
+                } else if (from_row.selected == 2) {
+                    rule.from = address_row.text.strip ();
+                }
+            }
+
+            FirewallHelpers.add_rule (rule);
+            report_helper_errors ();
+            dialog.close ();
+            refresh_sections ();
+        });
+
+        dialog.present (this);
     }
 
     private void update_status () {
-        frame.sensitive = status_switch.active;
-        stopped_infobar.revealed = unlocked && !status_switch.active;
+        content.sensitive = status_switch.active;
+        stopped_banner.revealed = unlocked && !status_switch.active;
 
         if (status_switch.active) {
             status_type = SUCCESS;
             status = _("Enabled");
-            show_rules ();
+            refresh_sections ();
         } else {
             status_type = OFFLINE;
             status = _("Disabled");

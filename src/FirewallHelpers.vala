@@ -161,6 +161,149 @@ namespace SecurityPrivacy.FirewallHelpers {
         return services;
     }
 
+    /* --- Zones, services, panic mode and logging (firewalld's own model) --- */
+
+    public const string TAILSCALE_ZONE = "tailscale";
+    public const string TAILSCALE_INTERFACE = "tailscale0";
+
+    // The a{sv} settings of a zone: short, description, target, services, interfaces, sources, ...
+    public Variant? get_zone_settings (string zone) {
+        var result = firewalld ("zone", "getZoneSettings2", new Variant ("(s)", zone));
+        return result != null ? result.get_child_value (0) : null;
+    }
+
+    public string get_zone_text (string zone, string key) {
+        var settings = get_zone_settings (zone);
+        if (settings == null) {
+            return "";
+        }
+
+        var value = settings.lookup_value (key, VariantType.STRING);
+        return value != null ? value.get_string () : "";
+    }
+
+    /* Active zones and the interfaces in each, in the order firewalld lists them. */
+    public Gee.LinkedList<ZoneInfo> get_active_zone_infos () {
+        var infos = new Gee.LinkedList<ZoneInfo> ();
+        var result = firewalld ("", "getActiveZones", null);
+        if (result == null) {
+            return infos;
+        }
+
+        var dict = result.get_child_value (0);
+        for (size_t i = 0; i < dict.n_children (); i++) {
+            var entry = dict.get_child_value (i);
+            var info = new ZoneInfo ();
+            info.name = entry.get_child_value (0).get_string ();
+
+            var members = entry.get_child_value (1).get_child_value (0);
+            var interfaces = members.lookup_value ("interfaces", new VariantType ("as"));
+            if (interfaces != null) {
+                info.interfaces = interfaces.dup_strv ();
+            }
+            infos.add (info);
+        }
+
+        return infos;
+    }
+
+    public class ZoneInfo : GLib.Object {
+        public string name = "";
+        public string[] interfaces = {};
+    }
+
+    public void set_interface_zone (string interface_name, string zone) {
+        firewalld ("zone", "changeZoneOfInterface", new Variant ("(ss)", zone, interface_name));
+        firewalld ("", "runtimeToPermanent", null);
+    }
+
+    public void set_default_zone (string zone) {
+        firewalld ("", "setDefaultZone", new Variant ("(s)", zone));
+    }
+
+    public string[] get_zone_services (string zone) {
+        var result = firewalld ("zone", "getServices", new Variant ("(s)", zone));
+        return result != null ? result.get_child_value (0).dup_strv () : new string[0];
+    }
+
+    public void set_zone_service (string zone, string service, bool enabled) {
+        firewalld ("zone", enabled ? "addService" : "removeService",
+                   enabled ? new Variant ("(ssi)", zone, service, 0) : new Variant ("(ss)", zone, service));
+        firewalld ("", "runtimeToPermanent", null);
+    }
+
+    // "Short name" and description of a predefined service, for the service list
+    public string get_service_text (string service, string key) {
+        var result = firewalld ("", "getServiceSettings2", new Variant ("(s)", service));
+        if (result == null) {
+            return "";
+        }
+
+        var value = result.get_child_value (0).lookup_value (key, VariantType.STRING);
+        return value != null ? value.get_string () : "";
+    }
+
+    public bool get_panic_mode () {
+        var result = firewalld ("", "queryPanicMode", null);
+        return result != null && result.get_child_value (0).get_boolean ();
+    }
+
+    public void set_panic_mode (bool enabled) {
+        firewalld ("", enabled ? "enablePanicMode" : "disablePanicMode", null);
+    }
+
+    public bool get_log_denied () {
+        var result = firewalld ("", "getLogDenied", null);
+        return result != null && result.get_child_value (0).get_string () != "off";
+    }
+
+    public void set_log_denied (bool enabled) {
+        var value = enabled ? "all" : "off";
+        firewalld ("", "setLogDenied", new Variant ("(s)", value));
+        call (FIREWALLD_NAME, FIREWALLD_CONFIG_PATH, "org.freedesktop.DBus.Properties", "Set",
+              new Variant ("(ssv)", FIREWALLD_NAME + ".config", "LogDenied", new Variant.string (value)));
+    }
+
+    public bool zone_exists (string zone) {
+        foreach (unowned var name in get_zones ()) {
+            if (name == zone) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /* The permanent target of a zone ("default", "ACCEPT", "%%REJECT%%" or "DROP"), changed in the saved
+     * configuration and then applied by reloading. */
+    public void set_zone_target (string zone, string target) {
+        var path = firewalld ("config", "getZoneByName", new Variant ("(s)", zone), FIREWALLD_CONFIG_PATH);
+        if (path == null) {
+            return;
+        }
+
+        var zone_path = path.get_child_value (0).get_string ();
+        var current = firewalld ("config.zone", "getSettings2", null, zone_path);
+        if (current == null) {
+            return;
+        }
+
+        var builder = new VariantBuilder (new VariantType ("a{sv}"));
+        var dict = current.get_child_value (0);
+        for (size_t i = 0; i < dict.n_children (); i++) {
+            var entry = dict.get_child_value (i);
+            var key = entry.get_child_value (0).get_string ();
+            if (key != "target") {
+                builder.add ("{sv}", key, entry.get_child_value (1).get_variant ());
+            }
+        }
+        builder.add ("{sv}", "target", new Variant.string (target));
+
+        if (firewalld ("config.zone", "update2", new Variant ("(a{sv})", builder), zone_path) != null) {
+            firewalld ("", "reload", null);
+        }
+    }
+
     public bool is_running () {
         return get_status ();
     }

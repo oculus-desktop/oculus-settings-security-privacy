@@ -28,6 +28,7 @@ plug_dependencies = [
         dependency('gobject-2.0'),
         dependency('granite-7'),
         dependency('gtk4', version: '>= 4.10'),
+        dependency('libadwaita-1', version: '>= 1.5'),
         dependency('zeitgeist-2.0'),
         meson.get_compiler('vala').find_library('posix'),
         polkit_dep,
