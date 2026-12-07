@@ -49,6 +49,10 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     private Gtk.Widget[] rule_rows = {};
     private Gtk.Widget[] policy_rows = {};
     private string[] zone_names = {};
+    private string[] zone_titles = {};
+    private string default_zone_name = "";
+    private bool refreshing = false;
+    private bool refresh_again = false;
 
     public FirewallPanel () {
         Object (
@@ -226,12 +230,15 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         }
 
         unlock_button.sensitive = false;
+        unlocked = true;
+        var running = FirewallHelpers.get_status ();
         loading = true;
-        status_switch.active = FirewallHelpers.get_status ();
+        status_switch.active = running; // Updates the page when it changes
         loading = false;
         status_switch.sensitive = true;
-        unlocked = true;
-        update_status ();
+        if (!running) {
+            update_status ();
+        }
     }
 
     // firewalld authorizes its own D-Bus methods with polkit. "all" implies the config,
@@ -371,16 +378,44 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
 
     /* Reads firewalld again and rebuilds every section, so the page always shows what is really configured. */
     private void refresh_sections () {
+        reload_sections.begin ();
+    }
+
+    private async void reload_sections () {
+        if (refreshing) {
+            refresh_again = true;
+            return;
+        }
+        refreshing = true;
+
+        do {
+            refresh_again = false;
+            content.sensitive = false;
+            status_switch.sensitive = false;
+            yield FirewallHelpers.load ();
+            build_sections ();
+            FirewallHelpers.done_loading ();
+            status_switch.sensitive = true;
+            content.sensitive = status_switch.active;
+        } while (refresh_again);
+
+        refreshing = false;
+    }
+
+    private void build_sections () {
         loading = true;
 
         // Default protection
         var default_zone = FirewallHelpers.get_default_zone ();
+        default_zone_name = default_zone;
         zone_names = FirewallHelpers.get_zones ();
+        zone_titles = {};
         var zone_model = new Gtk.StringList (null);
         uint selected = 0;
         for (uint i = 0; i < zone_names.length; i++) {
             var short_name = FirewallHelpers.get_zone_text (zone_names[i], "short");
-            zone_model.append (short_name != "" ? short_name : zone_names[i]);
+            zone_titles += short_name != "" ? short_name : zone_names[i];
+            zone_model.append (zone_titles[i]);
             if (zone_names[i] == default_zone) {
                 selected = i;
             }
@@ -484,8 +519,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         var model = (Gtk.StringList) row.model;
         uint selected = 0;
         for (uint i = 0; i < zone_names.length; i++) {
-            var short_name = FirewallHelpers.get_zone_text (zone_names[i], "short");
-            model.append (short_name != "" ? short_name : zone_names[i]);
+            model.append (zone_titles[i]);
             if (zone_names[i] == zone) {
                 selected = i;
             }
@@ -507,10 +541,10 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     }
 
     private void add_service_row (string zone, string service) {
-        var title = FirewallHelpers.get_service_text (service, "short");
+        var text = FirewallHelpers.get_service_text (service);
         var row = new Adw.ActionRow () {
-            title = title != "" ? title : service,
-            subtitle = FirewallHelpers.get_service_text (service, "description")
+            title = Markup.escape_text (text.title),
+            subtitle = Markup.escape_text (text.description)
         };
 
         var remove = new Gtk.Button.from_icon_name ("user-trash-symbolic") {
@@ -542,8 +576,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         labels.append (_("Choose a service…"));
         foreach (var service in FirewallHelpers.get_services ()) {
             if (!(service in enabled)) {
-                var title = FirewallHelpers.get_service_text (service, "short");
-                labels.append (title != "" ? title : service);
+                labels.append (FirewallHelpers.get_service_text (service).title);
                 names.add (service);
             }
         }
@@ -692,8 +725,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         var service_names = new Gee.ArrayList<string> ();
         var service_labels = new Gtk.StringList ({ _("A specific port") });
         foreach (var service in FirewallHelpers.get_services ()) {
-            var title = FirewallHelpers.get_service_text (service, "short");
-            service_labels.append (title != "" ? title : service);
+            service_labels.append (FirewallHelpers.get_service_text (service).title);
             service_names.add (service);
         }
         var service_row = new Adw.ComboRow () {
@@ -733,18 +765,16 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         };
 
         var zone_labels = new Gtk.StringList (null);
-        foreach (var zone in zone_names) {
-            var short_name = FirewallHelpers.get_zone_text (zone, "short");
-            zone_labels.append (short_name != "" ? short_name : zone);
+        foreach (unowned var title in zone_titles) {
+            zone_labels.append (title);
         }
         var zone_row_dialog = new Adw.ComboRow () {
             title = _("Network"),
             subtitle = _("Which kind of network the rule applies to"),
             model = zone_labels
         };
-        var default_zone = FirewallHelpers.get_default_zone ();
         for (uint i = 0; i < zone_names.length; i++) {
-            if (zone_names[i] == default_zone) {
+            if (zone_names[i] == default_zone_name) {
                 zone_row_dialog.selected = i;
             }
         }

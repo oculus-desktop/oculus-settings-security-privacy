@@ -32,6 +32,9 @@ namespace SecurityPrivacy.FirewallHelpers {
 
     private DBusConnection? system_bus = null;
 
+    // Answers read ahead by load (), so the page can be built without waiting on firewalld
+    private HashTable<string, Variant>? cache = null;
+
     // Message of the most recent failed D-Bus call; the panel shows it and clears it
     public string? last_error = null;
 
@@ -54,12 +57,25 @@ namespace SecurityPrivacy.FirewallHelpers {
             return null;
         }
 
+        string? key = null;
+        if (cache != null) {
+            key = "%s %s.%s %s".printf (path, iface, method, parameters != null ? parameters.print (false) : "");
+            var cached = cache[key];
+            if (cached != null) {
+                return cached;
+            }
+        }
+
         try {
-            return bus.call_sync (
+            var result = bus.call_sync (
                 name, path, iface, method, parameters, null,
                 DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION | (autostart ? DBusCallFlags.NONE : DBusCallFlags.NO_AUTO_START),
                 -1, null
             );
+            if (key != null) {
+                cache[key] = result;
+            }
+            return result;
         } catch (Error e) {
             warning ("%s.%s failed: %s", iface, method, e.message);
             GLib.DBusError.strip_remote_error (e);
@@ -71,6 +87,38 @@ namespace SecurityPrivacy.FirewallHelpers {
     private Variant? firewalld (string iface_suffix, string method, Variant? parameters, string path = FIREWALLD_PATH) {
         var iface = iface_suffix == "" ? FIREWALLD_NAME : "%s.%s".printf (FIREWALLD_NAME, iface_suffix);
         return call (FIREWALLD_NAME, path, iface, method, parameters);
+    }
+
+    /* firewalld answers each call slowly (it checks polkit every time), so everything the page shows is read on a
+     * worker thread. Until done_loading () the getters below return those answers; nothing may be changed meanwhile. */
+    public async void load () {
+        cache = new HashTable<string, Variant> (str_hash, str_equal);
+        SourceFunc resume = load.callback;
+        var thread = new Thread<void> ("firewall", () => {
+            read_everything ();
+            Idle.add ((owned) resume);
+        });
+        yield;
+        thread.join ();
+    }
+
+    public void done_loading () {
+        cache = null;
+    }
+
+    private void read_everything () {
+        var default_zone = get_default_zone ();
+        foreach (unowned var zone in get_zones ()) {
+            get_zone_settings (zone);
+        }
+        get_panic_mode ();
+        get_log_denied ();
+        get_active_zone_infos ();
+        get_zone_services (default_zone);
+        get_services ();
+        get_rules ();
+        get_policies ();
+        policy_exists (TAILNET_FORWARD_POLICY);
     }
 
     /* --- Service state (firewalld.service via systemd) --- */
@@ -127,14 +175,14 @@ namespace SecurityPrivacy.FirewallHelpers {
 
     /* All zones known to the running firewall. */
     public string[] get_zones () {
-        var result = firewalld ("", "getZones", null);
+        var result = firewalld ("zone", "getZones", null);
         return result != null ? result.get_child_value (0).dup_strv () : new string[0];
     }
 
     /* Zones that currently have interfaces or sources assigned. */
     private string[] get_active_zones () {
         string[] zones = {};
-        var result = firewalld ("", "getActiveZones", null);
+        var result = firewalld ("zone", "getActiveZones", null);
         if (result != null) {
             var dict = result.get_child_value (0);
             for (size_t i = 0; i < dict.n_children (); i++) {
@@ -185,7 +233,7 @@ namespace SecurityPrivacy.FirewallHelpers {
     /* Active zones and the interfaces in each, in the order firewalld lists them. */
     public Gee.LinkedList<ZoneInfo> get_active_zone_infos () {
         var infos = new Gee.LinkedList<ZoneInfo> ();
-        var result = firewalld ("", "getActiveZones", null);
+        var result = firewalld ("zone", "getActiveZones", null);
         if (result == null) {
             return infos;
         }
@@ -196,7 +244,7 @@ namespace SecurityPrivacy.FirewallHelpers {
             var info = new ZoneInfo ();
             info.name = entry.get_child_value (0).get_string ();
 
-            var members = entry.get_child_value (1).get_child_value (0);
+            var members = entry.get_child_value (1);
             var interfaces = members.lookup_value ("interfaces", new VariantType ("as"));
             if (interfaces != null) {
                 info.interfaces = interfaces.dup_strv ();
@@ -232,15 +280,56 @@ namespace SecurityPrivacy.FirewallHelpers {
         persist ();
     }
 
-    // "Short name" and description of a predefined service, for the service list
-    public string get_service_text (string service, string key) {
-        var result = firewalld ("", "getServiceSettings2", new Variant ("(s)", service));
-        if (result == null) {
-            return "";
+    /* The name and description of a predefined service. They come from firewalld's own files: asking over D-Bus
+     * takes a call per service, and there are hundreds. A service defined elsewhere is shown by its id. */
+    public class ServiceText : GLib.Object {
+        public string title = "";
+        public string description = "";
+    }
+
+    private const string SERVICES_DIR = "/usr/lib/firewalld/services";
+    private HashTable<string, ServiceText>? service_texts = null;
+
+    public ServiceText get_service_text (string service) {
+        if (service_texts == null) {
+            service_texts = new HashTable<string, ServiceText> (str_hash, str_equal);
         }
 
-        var value = result.get_child_value (0).lookup_value (key, VariantType.STRING);
-        return value != null ? value.get_string () : "";
+        var text = service_texts[service];
+        if (text != null) {
+            return text;
+        }
+
+        text = new ServiceText ();
+        try {
+            string xml;
+            FileUtils.get_contents (Path.build_filename (SERVICES_DIR, service + ".xml"), out xml);
+            text.title = xml_element (xml, "short");
+            text.description = xml_element (xml, "description");
+        } catch (Error e) {
+            debug ("No description for %s: %s", service, e.message);
+        }
+        if (text.title == "") {
+            text.title = service;
+        }
+
+        service_texts[service] = text;
+        return text;
+    }
+
+    private string xml_element (string xml, string name) {
+        try {
+            MatchInfo info;
+            if (new Regex ("<%s>(.*?)</%s>".printf (name, name), RegexCompileFlags.DOTALL).match (xml, 0, out info)) {
+                return info.fetch (1).strip ()
+                    .replace ("&lt;", "<").replace ("&gt;", ">").replace ("&quot;", "\"")
+                    .replace ("&apos;", "'").replace ("&amp;", "&");
+            }
+        } catch (RegexError e) {
+            warning ("%s", e.message);
+        }
+
+        return "";
     }
 
     public bool get_panic_mode () {
