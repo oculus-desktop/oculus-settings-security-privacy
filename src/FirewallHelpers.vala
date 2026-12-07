@@ -214,7 +214,7 @@ namespace SecurityPrivacy.FirewallHelpers {
 
     public void set_interface_zone (string interface_name, string zone) {
         firewalld ("zone", "changeZoneOfInterface", new Variant ("(ss)", zone, interface_name));
-        firewalld ("", "runtimeToPermanent", null);
+        persist ();
     }
 
     public void set_default_zone (string zone) {
@@ -229,7 +229,7 @@ namespace SecurityPrivacy.FirewallHelpers {
     public void set_zone_service (string zone, string service, bool enabled) {
         firewalld ("zone", enabled ? "addService" : "removeService",
                    enabled ? new Variant ("(ssi)", zone, service, 0) : new Variant ("(ss)", zone, service));
-        firewalld ("", "runtimeToPermanent", null);
+        persist ();
     }
 
     // "Short name" and description of a predefined service, for the service list
@@ -304,6 +304,224 @@ namespace SecurityPrivacy.FirewallHelpers {
         }
     }
 
+    /* --- Temporary rules ---
+     * firewalld drops a rule with a timeout by itself, but `runtimeToPermanent` (run after every other change) would
+     * save it for good. So the panel remembers its temporary rules, takes them out of the running firewall while it
+     * saves, and puts them back with the time they have left. */
+
+    private class TempEntry : GLib.Object {
+        public string zone = "";       // a zone, or a policy name for kind "policy"
+        public string kind = "";       // "service", "rich" or "policy"
+        public string value = "";
+        public int64 expiry = 0;
+    }
+
+    private Settings? app_settings = null;
+
+    private Settings get_app_settings () {
+        if (app_settings == null) {
+            app_settings = new Settings ("io.elementary.settings.security-privacy");
+        }
+
+        return app_settings;
+    }
+
+    private Gee.LinkedList<TempEntry> load_temps () {
+        var list = new Gee.LinkedList<TempEntry> ();
+        var now = new DateTime.now_utc ().to_unix ();
+        var iter = get_app_settings ().get_value ("temporary-firewall-rules").iterator ();
+        string zone, kind, value;
+        int64 expiry;
+        while (iter.next ("(sssx)", out zone, out kind, out value, out expiry)) {
+            if (expiry > now) {
+                var entry = new TempEntry ();
+                entry.zone = zone;
+                entry.kind = kind;
+                entry.value = value;
+                entry.expiry = expiry;
+                list.add (entry);
+            }
+        }
+
+        return list;
+    }
+
+    private void save_temps (Gee.LinkedList<TempEntry> list) {
+        var builder = new VariantBuilder (new VariantType ("a(sssx)"));
+        foreach (var entry in list) {
+            builder.add ("(sssx)", entry.zone, entry.kind, entry.value, entry.expiry);
+        }
+
+        get_app_settings ().set_value ("temporary-firewall-rules", builder.end ());
+    }
+
+    private void temp_runtime (TempEntry entry, bool add, int timeout) {
+        switch (entry.kind) {
+            case "service":
+                if (add) {
+                    firewalld ("zone", "addService", new Variant ("(ssi)", entry.zone, entry.value, timeout));
+                } else {
+                    firewalld ("zone", "removeService", new Variant ("(ss)", entry.zone, entry.value));
+                }
+                break;
+            case "policy":
+                if (add) {
+                    firewalld ("policy", "addRichRule", new Variant ("(ssi)", entry.zone, entry.value, timeout));
+                } else {
+                    firewalld ("policy", "removeRichRule", new Variant ("(ss)", entry.zone, entry.value));
+                }
+                break;
+            default:
+                if (add) {
+                    firewalld ("zone", "addRichRule", new Variant ("(ssi)", entry.zone, entry.value, timeout));
+                } else {
+                    firewalld ("zone", "removeRichRule", new Variant ("(ss)", entry.zone, entry.value));
+                }
+                break;
+        }
+    }
+
+    // Saves the running configuration without the temporary rules in it
+    private void persist () {
+        var temps = load_temps ();
+        save_temps (temps); // also forgets the ones that already ran out
+
+        foreach (var entry in temps) {
+            temp_runtime (entry, false, 0);
+        }
+
+        firewalld ("", "runtimeToPermanent", null);
+
+        var now = new DateTime.now_utc ().to_unix ();
+        foreach (var entry in temps) {
+            var left = (int) (entry.expiry - now);
+            if (left > 0) {
+                temp_runtime (entry, true, left);
+            }
+        }
+    }
+
+    private void remember_temp (string zone, string kind, string value, int timeout) {
+        var temps = load_temps ();
+        var entry = new TempEntry ();
+        entry.zone = zone;
+        entry.kind = kind;
+        entry.value = value;
+        entry.expiry = new DateTime.now_utc ().to_unix () + timeout;
+        temps.add (entry);
+        save_temps (temps);
+    }
+
+    private void forget_temp (string zone, string kind, string value) {
+        var temps = load_temps ();
+        var kept = new Gee.LinkedList<TempEntry> ();
+        foreach (var entry in temps) {
+            if (!(entry.zone == zone && entry.kind == kind && entry.value == value)) {
+                kept.add (entry);
+            }
+        }
+
+        save_temps (kept);
+    }
+
+    private int64 temp_expiry (string zone, string kind, string value) {
+        foreach (var entry in load_temps ()) {
+            if (entry.zone == zone && entry.kind == kind && entry.value == value) {
+                return entry.expiry;
+            }
+        }
+
+        return 0;
+    }
+
+    /* --- Policies (traffic between zones) --- */
+
+    public const string TAILNET_FORWARD_POLICY = "oculus-tailscale-forward";
+
+    public class PolicyInfo : GLib.Object {
+        public string name = "";
+        public string description = "";
+        public string target = "";
+        public string[] ingress = {};
+        public string[] egress = {};
+    }
+
+    public Gee.LinkedList<PolicyInfo> get_policies () {
+        var list = new Gee.LinkedList<PolicyInfo> ();
+        var names = firewalld ("policy", "getPolicies", null);
+        if (names == null) {
+            return list;
+        }
+
+        foreach (unowned var name in names.get_child_value (0).get_strv ()) {
+            if (name == EGRESS_POLICY) {
+                continue; // Shown as the outgoing custom rules
+            }
+
+            var settings = firewalld ("policy", "getPolicySettings", new Variant ("(s)", name));
+            if (settings == null) {
+                continue;
+            }
+
+            var dict = settings.get_child_value (0);
+            var info = new PolicyInfo ();
+            info.name = name;
+            var description = dict.lookup_value ("description", VariantType.STRING);
+            var summary = dict.lookup_value ("short", VariantType.STRING);
+            info.description = description != null && description.get_string () != "" ? description.get_string ()
+                : summary != null ? summary.get_string () : "";
+            var target = dict.lookup_value ("target", VariantType.STRING);
+            info.target = target != null ? target.get_string () : "";
+            var ingress = dict.lookup_value ("ingress_zones", new VariantType ("as"));
+            var egress = dict.lookup_value ("egress_zones", new VariantType ("as"));
+            info.ingress = ingress != null ? ingress.dup_strv () : new string[0];
+            info.egress = egress != null ? egress.dup_strv () : new string[0];
+            list.add (info);
+        }
+
+        return list;
+    }
+
+    public bool policy_exists (string name) {
+        var names = firewalld ("policy", "getPolicies", null);
+        if (names == null) {
+            return false;
+        }
+
+        foreach (unowned var existing in names.get_child_value (0).get_strv ()) {
+            if (existing == name) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /* Lets devices on the tailnet reach other networks through this computer (a Tailscale exit node or subnet router). */
+    public void set_tailnet_forwarding (bool enabled) {
+        if (enabled) {
+            if (policy_exists (TAILNET_FORWARD_POLICY)) {
+                return;
+            }
+
+            var settings = new VariantBuilder (new VariantType ("a{sv}"));
+            settings.add ("{sv}", "target", new Variant.string ("ACCEPT"));
+            settings.add ("{sv}", "ingress_zones", new Variant.strv ({ TAILSCALE_ZONE }));
+            settings.add ("{sv}", "egress_zones", new Variant.strv ({ "ANY" }));
+            settings.add ("{sv}", "masquerade", new Variant.boolean (true));
+            settings.add ("{sv}", "description", new Variant.string ("Lets Tailscale devices use this computer as an exit node or subnet router"));
+            if (firewalld ("config", "addPolicy", new Variant ("(sa{sv})", TAILNET_FORWARD_POLICY, settings), FIREWALLD_CONFIG_PATH) != null) {
+                firewalld ("", "reload", null);
+            }
+        } else {
+            var path = firewalld ("config", "getPolicyByName", new Variant ("(s)", TAILNET_FORWARD_POLICY), FIREWALLD_CONFIG_PATH);
+            if (path != null) {
+                firewalld ("config.policy", "remove", null, path.get_child_value (0).get_string ());
+                firewalld ("", "reload", null);
+            }
+        }
+    }
+
     public bool is_running () {
         return get_status ();
     }
@@ -345,6 +563,27 @@ namespace SecurityPrivacy.FirewallHelpers {
     }
 
     public Gee.LinkedList<Rule> get_rules () {
+        var rules = read_rules ();
+        foreach (var rule in rules) {
+            var zone = rule.zone != "" ? rule.zone : get_default_zone ();
+            if (rule.service != "") {
+                rule.expires = temp_expiry (zone, "service", rule.service);
+            } else {
+                foreach (var rich in rule.get_rich_rules ()) {
+                    var kind = rule.direction == Rule.Direction.OUT ? "policy" : "rich";
+                    var holder = rule.direction == Rule.Direction.OUT ? EGRESS_POLICY : zone;
+                    var expiry = temp_expiry (holder, kind, rich);
+                    if (expiry > 0) {
+                        rule.expires = expiry;
+                    }
+                }
+            }
+        }
+
+        return rules;
+    }
+
+    private Gee.LinkedList<Rule> read_rules () {
         var rules = new Gee.LinkedList<Rule> ();
 
         if (!get_status ()) {
@@ -414,6 +653,7 @@ namespace SecurityPrivacy.FirewallHelpers {
         var zone = rule.zone != "" ? rule.zone : get_default_zone ();
 
         if (rule.service != "") {
+            forget_temp (zone, "service", rule.service);
             firewalld ("zone", "removeService", new Variant ("(ss)", zone, rule.service));
         } else if (rule.plain_port) {
             foreach (var protocol in rule.get_protocol_names ()) {
@@ -422,22 +662,28 @@ namespace SecurityPrivacy.FirewallHelpers {
         } else {
             foreach (var rich_rule in rule.get_rich_rules ()) {
                 if (rule.direction == Rule.Direction.OUT) {
+                    forget_temp (EGRESS_POLICY, "policy", rich_rule);
                     firewalld ("policy", "removeRichRule", new Variant ("(ss)", EGRESS_POLICY, rich_rule));
                 } else {
+                    forget_temp (zone, "rich", rich_rule);
                     firewalld ("zone", "removeRichRule", new Variant ("(ss)", zone, rich_rule));
                 }
             }
         }
 
-        firewalld ("", "runtimeToPermanent", null);
+        persist ();
     }
 
     public void add_rule (Rule rule) {
         var zone = rule.zone != "" ? rule.zone : get_default_zone ();
 
         if (rule.service != "") {
-            firewalld ("zone", "addService", new Variant ("(ssi)", zone, rule.service, 0));
-            firewalld ("", "runtimeToPermanent", null);
+            firewalld ("zone", "addService", new Variant ("(ssi)", zone, rule.service, rule.timeout));
+            if (rule.timeout > 0) {
+                remember_temp (zone, "service", rule.service, rule.timeout);
+            } else {
+                persist ();
+            }
             return;
         }
 
@@ -448,13 +694,22 @@ namespace SecurityPrivacy.FirewallHelpers {
 
         foreach (var rich_rule in rule.get_rich_rules ()) {
             if (rule.direction == Rule.Direction.OUT) {
-                firewalld ("policy", "addRichRule", new Variant ("(ssi)", EGRESS_POLICY, rich_rule, 0));
+                firewalld ("policy", "addRichRule", new Variant ("(ssi)", EGRESS_POLICY, rich_rule, rule.timeout));
+                if (rule.timeout > 0) {
+                    remember_temp (EGRESS_POLICY, "policy", rich_rule, rule.timeout);
+                }
             } else {
-                firewalld ("zone", "addRichRule", new Variant ("(ssi)", zone, rich_rule, 0));
+                firewalld ("zone", "addRichRule", new Variant ("(ssi)", zone, rich_rule, rule.timeout));
+                if (rule.timeout > 0) {
+                    remember_temp (zone, "rich", rich_rule, rule.timeout);
+                }
             }
         }
 
-        firewalld ("", "runtimeToPermanent", null);
+        // A temporary rule must not be saved: firewalld removes it when its time runs out
+        if (rule.timeout == 0) {
+            persist ();
+        }
     }
 
     public class Rule : GLib.Object {
@@ -497,6 +752,10 @@ namespace SecurityPrivacy.FirewallHelpers {
         public int priority = 0;
         // A port opened directly with zone.addPort (not a rich rule)
         public bool plain_port = false;
+
+        // Seconds the rule stays open when it is added (0 = until removed), and for a listed rule, when it expires (unix time, 0 = never)
+        public int timeout = 0;
+        public int64 expires = 0;
         // The rule exactly as firewalld reported it, used to remove it again
         private string[] raw_rich_rules = {};
 

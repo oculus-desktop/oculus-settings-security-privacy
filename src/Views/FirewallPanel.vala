@@ -41,10 +41,13 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
     private Adw.PreferencesGroup networks_group;
     private Adw.PreferencesGroup services_group;
     private Adw.PreferencesGroup rules_group;
+    private Adw.PreferencesGroup policies_group;
+    private Adw.SwitchRow forward_row;
     private Gtk.Widget[] dynamic_rows = {};
     private Gtk.Widget[] network_rows = {};
     private Gtk.Widget[] service_rows = {};
     private Gtk.Widget[] rule_rows = {};
+    private Gtk.Widget[] policy_rows = {};
     private string[] zone_names = {};
 
     public FirewallPanel () {
@@ -163,6 +166,24 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             description = _("Allow or block specific ports, incoming or outgoing")
         };
 
+        forward_row = new Adw.SwitchRow () {
+            title = _("Share This Computer's Connection With Your Tailnet"),
+            subtitle = _("Lets devices on your tailnet use this computer as an exit node or to reach this network.")
+        };
+        forward_row.notify["active"].connect (() => {
+            if (!loading) {
+                FirewallHelpers.set_tailnet_forwarding (forward_row.active);
+                report_helper_errors ();
+                refresh_sections ();
+            }
+        });
+
+        policies_group = new Adw.PreferencesGroup () {
+            title = _("Traffic Between Networks"),
+            description = _("Policies that decide what may pass from one network to another through this computer")
+        };
+        policies_group.add (forward_row);
+
         var add_rule_button = new Gtk.Button.with_label (_("Add Rule…")) {
             valign = CENTER
         };
@@ -181,6 +202,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         content.append (networks_group);
         content.append (services_group);
         content.append (rules_group);
+        content.append (policies_group);
 
         var page_box = new Gtk.Box (VERTICAL, 0);
         page_box.append (error_banner);
@@ -424,6 +446,32 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             add_rule_row (entry.value, false, entry.key);
         }
 
+        // Policies
+        foreach (var row in policy_rows) {
+            policies_group.remove (row);
+        }
+        policy_rows = {};
+
+        forward_row.visible = has_tailscale;
+        forward_row.active = has_tailscale && FirewallHelpers.policy_exists (FirewallHelpers.TAILNET_FORWARD_POLICY);
+
+        foreach (var policy in FirewallHelpers.get_policies ()) {
+            if (policy.name == FirewallHelpers.TAILNET_FORWARD_POLICY) {
+                continue; // Shown as the switch above
+            }
+
+            var row = new Adw.ActionRow () {
+                title = policy.name,
+                subtitle = _("%s → %s · %s").printf (
+                    string.joinv (", ", policy.ingress), string.joinv (", ", policy.egress), policy.target
+                ),
+                tooltip_text = policy.description
+            };
+            policies_group.add (row);
+            policy_rows += row;
+        }
+        policies_group.visible = forward_row.visible || policy_rows.length > 0;
+
         loading = false;
     }
 
@@ -578,6 +626,10 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         if (rule.priority != 0) {
             details.add (_("Priority %d").printf (rule.priority));
         }
+        if (rule.expires > 0) {
+            var until = new DateTime.from_unix_local (rule.expires);
+            details.add (_("Until %s").printf (until.format (Granite.DateTime.get_default_time_format (false))));
+        }
 
         var row = new Adw.ActionRow () {
             title = describe_rule (rule),
@@ -600,8 +652,11 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             }
             refresh_sections ();
         });
-        row.add_suffix (toggle);
-        row.activatable_widget = toggle;
+        // A temporary rule ends by itself; turning it off would turn it into a saved, disabled rule
+        if (rule.expires == 0) {
+            row.add_suffix (toggle);
+            row.activatable_widget = toggle;
+        }
 
         var remove = new Gtk.Button.from_icon_name ("user-trash-symbolic") {
             valign = CENTER,
@@ -666,6 +721,12 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             visible = false
         };
 
+        var duration_row = new Adw.ComboRow () {
+            title = _("Keep Open"),
+            subtitle = _("A timed rule is removed by itself and is never saved"),
+            model = new Gtk.StringList ({ _("Until I remove it"), _("For 1 hour"), _("For 1 day") })
+        };
+
         var version_row = new Adw.ComboRow () {
             title = _("IP Version"),
             model = new Gtk.StringList ({ "IPv4", "IPv6", _("Both") })
@@ -710,6 +771,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         group.add (protocol_row);
         group.add (from_row);
         group.add (address_row);
+        group.add (duration_row);
         group.add (advanced);
 
         action_row.notify["selected"].connect (() => {
@@ -771,6 +833,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             rule.direction = direction_row.selected == 0 ? FirewallHelpers.Rule.Direction.IN : FirewallHelpers.Rule.Direction.OUT;
             rule.action = (FirewallHelpers.Rule.Action) action_row.selected;
             rule.zone = zone_names[zone_row_dialog.selected];
+            rule.timeout = duration_row.selected == 1 ? 3600 : duration_row.selected == 2 ? 86400 : 0;
 
             if (service_row.selected > 0) {
                 rule.service = service_names[(int) service_row.selected - 1];

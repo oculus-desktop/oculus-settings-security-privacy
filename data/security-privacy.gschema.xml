@@ -7,6 +7,11 @@
         <summary>Firewall rules that have been disabled, but should still be listed in the plug</summary>
         <description>An array of rules, each containing to, to ports, from, from ports, action, protocol, direction, IP version, zone, service and priority in that order.</description>
     </key>
+    <key name="temporary-firewall-rules" type="a(sssx)">
+        <default>[]</default>
+        <summary>Firewall rules that are open for a limited time</summary>
+        <description>An array of zone (or policy), kind (service, rich or policy), rule and expiry (unix time). firewalld removes each rule when its time runs out; this list keeps them from being saved permanently by other changes.</description>
+    </key>
 </schema>
 
 </schemalist>
