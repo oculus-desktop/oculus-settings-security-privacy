@@ -48,6 +48,16 @@
         <p>Part of Oculus Desktop 27.0.</p>
       </description>
     </release>
+
+    <release version="8.0.3" date="2026-12-07" urgency="medium">
+      <description>
+        <p>Minor updates:</p>
+        <ul>
+          <li>Translation updates</li>
+        </ul>
+      </description>
+    </release>
+
     <release version="8.0.2" date="2025-11-17" urgency="medium">
       <description>
         <p>Minor updates:</p>
