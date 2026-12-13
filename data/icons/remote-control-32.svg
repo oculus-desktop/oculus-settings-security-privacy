@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="32px" height="32px" viewBox="0 0 32 32">
+<defs>
+<filter id="filter-remove-color" x="0%" y="0%" width="100%" height="100%">
+<feColorMatrix color-interpolation-filters="sRGB" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0" />
+</filter>
+<mask id="mask-0">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.3"/>
+</g>
+</mask>
+<radialGradient id="radial-pattern-0" gradientUnits="userSpaceOnUse" cx="6.702713" cy="73.615715" fx="6.702713" fy="73.615715" r="7.228416" gradientTransform="matrix(0.821757, 0, 0, 0.182613, 5.052, 5.696842)">
+<stop offset="0" stop-color="rgb(0%, 0%, 0%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(0%, 0%, 0%)" stop-opacity="0"/>
+</radialGradient>
+<clipPath id="clip-0">
+<rect x="0" y="0" width="22" height="22"/>
+</clipPath>
+<g id="source-6" clip-path="url(#clip-0)">
+<path fill-rule="nonzero" fill="url(#radial-pattern-0)" d="M 16.5 19.140625 C 16.5 19.867188 13.839844 20.460938 10.558594 20.460938 C 7.28125 20.460938 4.621094 19.867188 4.621094 19.140625 C 4.621094 18.410156 7.28125 17.820312 10.558594 17.820312 C 13.839844 17.820312 16.5 18.410156 16.5 19.140625 Z M 16.5 19.140625 "/>
+</g>
+<linearGradient id="linear-pattern-0" gradientUnits="userSpaceOnUse" x1="397.073059" y1="87.076035" x2="397.073059" y2="95.365944" gradientTransform="matrix(0.450017, 0, 0, 0.400186, -167.804738, -18.346669)">
+<stop offset="0" stop-color="rgb(47.058824%, 47.058824%, 47.058824%)" stop-opacity="1"/>
+<stop offset="0.240056" stop-color="rgb(78.431373%, 78.431373%, 78.431373%)" stop-opacity="1"/>
+<stop offset="0.33495" stop-color="rgb(90.196078%, 90.196078%, 90.196078%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(54.901961%, 54.901961%, 54.901961%)" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="linear-pattern-1" gradientUnits="userSpaceOnUse" x1="24.809988" y1="51.150356" x2="24.809988" y2="42.989254" gradientTransform="matrix(0.767353, 0, 0, 0.517399, -2.41648, 1.589522)">
+<stop offset="0" stop-color="rgb(100%, 100%, 100%)" stop-opacity="1"/>
+<stop offset="0.034329" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.235294"/>
+<stop offset="0.968928" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.156863"/>
+<stop offset="1" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.392157"/>
+</linearGradient>
+<mask id="mask-1">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.4"/>
+</g>
+</mask>
+<clipPath id="clip-1">
+<rect x="0" y="0" width="22" height="22"/>
+</clipPath>
+<g id="source-12" clip-path="url(#clip-1)">
+<path fill="none" stroke-width="0.998275" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="4" d="M 11.795691 24.502841 C 11.795691 24.502841 11.896307 26.39678 11.410985 27.000473 C 10.925663 27.604167 9.966856 27.497633 9.966856 27.497633 C 9.345407 27.562737 9.339489 29.498106 9.966856 29.498106 L 22.034801 29.498106 C 22.65625 29.498106 22.650331 27.562737 22.034801 27.497633 C 22.034801 27.497633 21.070076 27.604167 20.590672 27.000473 C 20.10535 26.39678 20.200047 24.502841 20.200047 24.502841 Z M 11.795691 24.502841 " transform="matrix(0.66, 0, 0, 0.66, 0, 0)"/>
+</g>
+<mask id="mask-2">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.2"/>
+</g>
+</mask>
+<linearGradient id="linear-pattern-2" gradientUnits="userSpaceOnUse" x1="23.99999" y1="6.391808" x2="23.99999" y2="41.422607" gradientTransform="matrix(0.783784, 0, 0, 0.540541, -2.810818, 0.527033)">
+<stop offset="0" stop-color="rgb(100%, 100%, 100%)" stop-opacity="1"/>
+<stop offset="0.0150067" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.235294"/>
+<stop offset="0.995592" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.156863"/>
+<stop offset="1" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.392157"/>
+</linearGradient>
+<clipPath id="clip-2">
+<rect x="0" y="0" width="22" height="22"/>
+</clipPath>
+<g id="source-17" clip-path="url(#clip-2)">
+<path fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke="url(#linear-pattern-2)" stroke-miterlimit="4" d="M 1.497396 3.497869 L 30.498343 3.497869 L 30.498343 23.502604 L 1.497396 23.502604 Z M 1.497396 3.497869 " transform="matrix(0.66, 0, 0, 0.66, 0, 0)"/>
+</g>
+<linearGradient id="linear-pattern-3" gradientUnits="userSpaceOnUse" x1="15" y1="24.618645" x2="15" y2="2" gradientTransform="matrix(0.462, 0, 0, 0.545217, 0.857999, 7.001739)">
+<stop offset="0" stop-color="rgb(14.901961%, 11.764706%, 16.862745%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(20.784314%, 18.431373%, 22.352941%)" stop-opacity="1"/>
+</linearGradient>
+<mask id="mask-3">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.3"/>
+</g>
+</mask>
+<clipPath id="clip-3">
+<rect x="0" y="0" width="22" height="22"/>
+</clipPath>
+<g id="source-22" clip-path="url(#clip-3)">
+<path fill-rule="nonzero" fill="rgb(0%, 0%, 0%)" fill-opacity="1" d="M 1.320312 2.640625 L 1.320312 15.179688 L 19.800781 15.179688 L 19.800781 2.640625 Z M 1.980469 3.300781 L 19.140625 3.300781 L 19.140625 14.519531 L 1.980469 14.519531 Z M 1.980469 3.300781 "/>
+</g>
+<mask id="mask-4">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.2"/>
+</g>
+</mask>
+<linearGradient id="linear-pattern-4" gradientUnits="userSpaceOnUse" x1="10" y1="-3" x2="20" y2="12" gradientTransform="matrix(0.495, 0, 0, 0.513333, 0.178927, 6.086666)">
+<stop offset="0" stop-color="rgb(100%, 100%, 100%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0"/>
+</linearGradient>
+<clipPath id="clip-4">
+<rect x="0" y="0" width="22" height="22"/>
+</clipPath>
+<g id="source-26" clip-path="url(#clip-4)">
+<path fill-rule="nonzero" fill="url(#linear-pattern-4)" d="M 0.675781 1.980469 L 0.675781 11.21875 L 20.472656 4.484375 L 20.472656 1.980469 Z M 0.675781 1.980469 "/>
+</g>
+<mask id="mask-5">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.3"/>
+</g>
+</mask>
+<radialGradient id="radial-pattern-1" gradientUnits="userSpaceOnUse" cx="6.702713" cy="73.615715" fx="6.702713" fy="73.615715" r="7.228416" gradientTransform="matrix(0.946266, 0, 0, 0.210281, 5.817455, 6.56)">
+<stop offset="0" stop-color="rgb(0%, 0%, 0%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(0%, 0%, 0%)" stop-opacity="0"/>
+</radialGradient>
+<clipPath id="clip-5">
+<rect x="0" y="0" width="25" height="25"/>
+</clipPath>
+<g id="source-30" clip-path="url(#clip-5)">
+<path fill-rule="nonzero" fill="url(#radial-pattern-1)" d="M 19 22.039062 C 19 22.878906 15.9375 23.558594 12.160156 23.558594 C 8.382812 23.558594 5.320312 22.878906 5.320312 22.039062 C 5.320312 21.199219 8.382812 20.519531 12.160156 20.519531 C 15.9375 20.519531 19 21.199219 19 22.039062 Z M 19 22.039062 "/>
+</g>
+<linearGradient id="linear-pattern-5" gradientUnits="userSpaceOnUse" x1="397.073059" y1="87.076035" x2="397.073059" y2="95.365944" gradientTransform="matrix(0.518201, 0, 0, 0.46082, -185.549698, -14.086467)">
+<stop offset="0" stop-color="rgb(47.058824%, 47.058824%, 47.058824%)" stop-opacity="1"/>
+<stop offset="0.240056" stop-color="rgb(78.431373%, 78.431373%, 78.431373%)" stop-opacity="1"/>
+<stop offset="0.33495" stop-color="rgb(90.196078%, 90.196078%, 90.196078%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(54.901961%, 54.901961%, 54.901961%)" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="linear-pattern-6" gradientUnits="userSpaceOnUse" x1="24.809988" y1="51.150356" x2="24.809988" y2="42.989254" gradientTransform="matrix(0.767353, 0, 0, 0.517399, -2.41648, 1.589522)">
+<stop offset="0" stop-color="rgb(100%, 100%, 100%)" stop-opacity="1"/>
+<stop offset="0.034329" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.235294"/>
+<stop offset="0.968928" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.156863"/>
+<stop offset="1" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.392157"/>
+</linearGradient>
+<mask id="mask-6">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.4"/>
+</g>
+</mask>
+<clipPath id="clip-6">
+<rect x="0" y="0" width="25" height="25"/>
+</clipPath>
+<g id="source-36" clip-path="url(#clip-6)">
+<path fill="none" stroke-width="0.998275" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="4" d="M 11.800987 24.501439 C 11.800987 24.501439 11.893503 26.398026 11.410362 26.999383 C 10.92722 27.60074 9.966077 27.497944 9.966077 27.497944 C 9.349301 27.564762 9.344161 29.502467 9.966077 29.502467 L 22.034334 29.502467 C 22.65625 29.502467 22.65111 27.564762 22.034334 27.497944 C 22.034334 27.497944 21.073191 27.60074 20.590049 26.999383 C 20.106908 26.398026 20.199424 24.501439 20.199424 24.501439 Z M 11.800987 24.501439 " transform="matrix(0.76, 0, 0, 0.76, 0, 0)"/>
+</g>
+<mask id="mask-7">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.2"/>
+</g>
+</mask>
+<linearGradient id="linear-pattern-7" gradientUnits="userSpaceOnUse" x1="23.99999" y1="6.391808" x2="23.99999" y2="41.422607" gradientTransform="matrix(0.783784, 0, 0, 0.540541, -2.810818, 0.527033)">
+<stop offset="0" stop-color="rgb(100%, 100%, 100%)" stop-opacity="1"/>
+<stop offset="0.0150067" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.235294"/>
+<stop offset="0.995592" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.156863"/>
+<stop offset="1" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0.392157"/>
+</linearGradient>
+<clipPath id="clip-7">
+<rect x="0" y="0" width="25" height="25"/>
+</clipPath>
+<g id="source-41" clip-path="url(#clip-7)">
+<path fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke="url(#linear-pattern-7)" stroke-miterlimit="4" d="M 1.500822 3.500206 L 30.499589 3.500206 L 30.499589 23.499178 L 1.500822 23.499178 Z M 1.500822 3.500206 " transform="matrix(0.76, 0, 0, 0.76, 0, 0)"/>
+</g>
+<linearGradient id="linear-pattern-8" gradientUnits="userSpaceOnUse" x1="15" y1="24.618645" x2="15" y2="2" gradientTransform="matrix(0.532, 0, 0, 0.627826, 8.667999, 15.102608)">
+<stop offset="0" stop-color="rgb(14.901961%, 11.764706%, 16.862745%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(20.784314%, 18.431373%, 22.352941%)" stop-opacity="1"/>
+</linearGradient>
+<mask id="mask-8">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.3"/>
+</g>
+</mask>
+<clipPath id="clip-8">
+<rect x="0" y="0" width="25" height="25"/>
+</clipPath>
+<g id="source-46" clip-path="url(#clip-8)">
+<path fill-rule="nonzero" fill="rgb(0%, 0%, 0%)" fill-opacity="1" d="M 1.519531 3.039062 L 1.519531 17.480469 L 22.800781 17.480469 L 22.800781 3.039062 Z M 2.28125 3.800781 L 22.039062 3.800781 L 22.039062 16.71875 L 2.28125 16.71875 Z M 2.28125 3.800781 "/>
+</g>
+<mask id="mask-9">
+<g filter="url(#filter-remove-color)">
+<rect x="-3.2" y="-3.2" width="38.4" height="38.4" fill="rgb(0%, 0%, 0%)" fill-opacity="0.2"/>
+</g>
+</mask>
+<linearGradient id="linear-pattern-9" gradientUnits="userSpaceOnUse" x1="10" y1="-3" x2="20" y2="12" gradientTransform="matrix(0.57, 0, 0, 0.591111, 0.206037, 7.008888)">
+<stop offset="0" stop-color="rgb(100%, 100%, 100%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(100%, 100%, 100%)" stop-opacity="0"/>
+</linearGradient>
+<clipPath id="clip-9">
+<rect x="0" y="0" width="25" height="25"/>
+</clipPath>
+<g id="source-50" clip-path="url(#clip-9)">
+<path fill-rule="nonzero" fill="url(#linear-pattern-9)" d="M 0.777344 2.28125 L 0.777344 12.921875 L 23.574219 5.160156 L 23.574219 2.28125 Z M 0.777344 2.28125 "/>
+</g>
+<linearGradient id="linear-pattern-10" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="30">
+<stop offset="0" stop-color="rgb(61%, 86%, 33%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(41%, 72%, 14%)" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<g mask="url(#mask-0)">
+<use xlink:href="#source-6"/>
+</g>
+<path fill-rule="nonzero" fill="url(#linear-pattern-0)" d="M 7.785156 16.171875 C 7.785156 16.171875 7.851562 17.421875 7.53125 17.820312 C 7.210938 18.21875 6.578125 18.148438 6.578125 18.148438 C 6.167969 18.191406 6.164062 19.46875 6.578125 19.46875 L 14.542969 19.46875 C 14.953125 19.46875 14.949219 18.191406 14.542969 18.148438 C 14.542969 18.148438 13.90625 18.21875 13.589844 17.820312 C 13.269531 17.421875 13.332031 16.171875 13.332031 16.171875 Z M 7.785156 16.171875 "/>
+<path fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke="url(#linear-pattern-1)" stroke-miterlimit="4" d="M 12.784091 22.206439 C 12.784091 22.206439 12.790009 25.053267 12.766335 25.467566 C 12.74858 25.852273 12.713068 26.254735 12.647964 26.627604 C 12.58286 27.000473 12.452652 27.278646 12.204072 27.616004 C 11.665483 28.355824 10.866477 28.480114 10.540956 28.497869 L 21.460701 28.497869 C 21.129261 28.480114 20.365767 28.29072 19.827178 27.544981 C 19.584517 27.207623 19.412879 27.000473 19.353693 26.627604 C 19.288589 26.254735 19.253078 25.852273 19.235322 25.467566 C 19.211648 25.053267 19.211648 22.206439 19.211648 22.206439 Z M 12.784091 22.206439 " transform="matrix(0.66, 0, 0, 0.66, 0, 0)"/>
+<g mask="url(#mask-1)">
+<use xlink:href="#source-12"/>
+</g>
+<path fill-rule="nonzero" fill="rgb(10.196078%, 10.196078%, 10.196078%)" fill-opacity="1" stroke-width="1.000239" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="4" d="M 1.189631 2.497633 L 30.812027 2.497633 C 31.190814 2.497633 31.49858 2.799479 31.49858 3.16643 L 31.49858 23.834044 C 31.49858 24.200994 31.190814 24.496922 30.812027 24.496922 L 1.189631 24.496922 C 0.810843 24.496922 0.497159 24.200994 0.497159 23.834044 L 0.497159 3.16643 C 0.497159 2.799479 0.810843 2.497633 1.189631 2.497633 Z M 1.189631 2.497633 " transform="matrix(0.66, 0, 0, 0.66, 0, 0)"/>
+<g mask="url(#mask-2)">
+<use xlink:href="#source-17"/>
+</g>
+<path fill-rule="nonzero" fill="url(#linear-pattern-3)" d="M 1.320312 2.640625 L 19.800781 2.640625 L 19.800781 15.179688 L 1.320312 15.179688 Z M 1.320312 2.640625 "/>
+<g mask="url(#mask-3)">
+<use xlink:href="#source-22"/>
+</g>
+<g mask="url(#mask-4)">
+<use xlink:href="#source-26"/>
+</g>
+<g mask="url(#mask-5)">
+<use xlink:href="#source-30" transform="matrix(1, 0, 0, 1, 7.68, 7.04)"/>
+</g>
+<path fill-rule="nonzero" fill="url(#linear-pattern-5)" d="M 16.648438 25.660156 C 16.648438 25.660156 16.71875 27.101562 16.351562 27.558594 C 15.984375 28.015625 15.253906 27.941406 15.253906 27.941406 C 14.785156 27.988281 14.78125 29.460938 15.253906 29.460938 L 24.425781 29.460938 C 24.898438 29.460938 24.894531 27.988281 24.425781 27.941406 C 24.425781 27.941406 23.695312 28.015625 23.328125 27.558594 C 22.960938 27.101562 23.03125 25.660156 23.03125 25.660156 Z M 16.648438 25.660156 "/>
+<path fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke="url(#linear-pattern-6)" stroke-miterlimit="4" d="M 12.787418 22.207854 C 12.787418 22.207854 12.787418 25.055304 12.766859 25.471628 C 12.746299 25.851974 12.710321 26.258018 12.648643 26.628084 C 12.586965 26.99815 12.453331 27.280839 12.20662 27.614926 C 11.666941 28.360197 10.870271 28.478413 10.541324 28.498972 L 21.458265 28.498972 C 21.129317 28.478413 20.368627 28.28824 19.828947 27.548109 C 19.582237 27.208882 19.412623 26.99815 19.350946 26.628084 C 19.289268 26.258018 19.253289 25.851974 19.23273 25.471628 C 19.212171 25.055304 19.212171 22.207854 19.212171 22.207854 Z M 12.787418 22.207854 " transform="matrix(0.76, 0, 0, 0.76, 7.68, 7.04)"/>
+<g mask="url(#mask-6)">
+<use xlink:href="#source-36" transform="matrix(1, 0, 0, 1, 7.68, 7.04)"/>
+</g>
+<path fill-rule="nonzero" fill="rgb(10.196078%, 10.196078%, 10.196078%)" fill-opacity="1" stroke-width="1.000239" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="4" d="M 1.186883 2.50185 L 30.812706 2.50185 C 31.193051 2.50185 31.501439 2.799959 31.501439 3.164885 L 31.501439 23.832031 C 31.501439 24.202097 31.193051 24.500206 30.812706 24.500206 L 1.186883 24.500206 C 0.806538 24.500206 0.49815 24.202097 0.49815 23.832031 L 0.49815 3.164885 C 0.49815 2.799959 0.806538 2.50185 1.186883 2.50185 Z M 1.186883 2.50185 " transform="matrix(0.76, 0, 0, 0.76, 7.68, 7.04)"/>
+<g mask="url(#mask-7)">
+<use xlink:href="#source-41" transform="matrix(1, 0, 0, 1, 7.68, 7.04)"/>
+</g>
+<path fill-rule="nonzero" fill="url(#linear-pattern-8)" d="M 9.199219 10.078125 L 30.480469 10.078125 L 30.480469 24.519531 L 9.199219 24.519531 Z M 9.199219 10.078125 "/>
+<g mask="url(#mask-8)">
+<use xlink:href="#source-46" transform="matrix(1, 0, 0, 1, 7.68, 7.04)"/>
+</g>
+<g mask="url(#mask-9)">
+<use xlink:href="#source-50" transform="matrix(1, 0, 0, 1, 7.68, 7.04)"/>
+</g>
+<path fill="none" stroke-width="2.108185" stroke-linecap="butt" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="0.75" stroke-miterlimit="10" d="M 0.00144676 0 L 10.600405 4.201389 L 6.399016 5.798611 L 9.602141 9.001736 L 8.000579 10.598958 L 4.801794 7.400174 L 3.200231 10.998264 Z M 0.00144676 0 " transform="matrix(0.9, 0, 0, 0.9, 14.666667, 16)"/>
+<path fill-rule="nonzero" fill="rgb(100%, 100%, 100%)" fill-opacity="1" d="M 14.667969 16 L 24.207031 19.78125 L 20.425781 21.21875 L 23.308594 24.101562 L 21.867188 25.539062 L 18.988281 22.660156 L 17.546875 25.898438 Z M 14.667969 16 "/>
+<path fill-rule="nonzero" fill="rgb(0%, 0%, 0%)" fill-opacity="0.2" d="M 13.332031 24.800781 C 13.332031 26.390625 12.703125 27.917969 11.574219 29.042969 C 10.449219 30.167969 8.925781 30.800781 7.332031 30.800781 C 5.742188 30.800781 4.214844 30.167969 3.089844 29.042969 C 1.964844 27.917969 1.332031 26.390625 1.332031 24.800781 C 1.332031 23.207031 1.964844 21.683594 3.089844 20.558594 C 4.214844 19.433594 5.742188 18.800781 7.332031 18.800781 C 8.925781 18.800781 10.449219 19.433594 11.574219 20.558594 C 12.703125 21.683594 13.332031 23.207031 13.332031 24.800781 "/>
+<path fill-rule="nonzero" fill="url(#linear-pattern-10)" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke="rgb(23%, 49%, 0%)" stroke-opacity="1" stroke-miterlimit="10" d="M 13.332031 24 C 13.332031 25.589844 12.703125 27.117188 11.574219 28.242188 C 10.449219 29.367188 8.925781 30 7.332031 30 C 5.742188 30 4.214844 29.367188 3.089844 28.242188 C 1.964844 27.117188 1.332031 25.589844 1.332031 24 C 1.332031 22.410156 1.964844 20.882812 3.089844 19.757812 C 4.214844 18.632812 5.742188 18 7.332031 18 C 8.925781 18 10.449219 18.632812 11.574219 19.757812 C 12.703125 20.882812 13.332031 22.410156 13.332031 24 "/>
+<path fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(100%, 100%, 100%)" stroke-opacity="1" stroke-miterlimit="10" d="M 4.035156 22.378906 L 10.632812 22.378906 M 8.816406 20.941406 L 10.632812 22.378906 L 8.816406 23.820312 "/>
+<path fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(100%, 100%, 100%)" stroke-opacity="1" stroke-miterlimit="10" d="M 10.632812 25.621094 L 4.035156 25.621094 M 5.847656 24.179688 L 4.035156 25.621094 L 5.847656 27.058594 "/>
+</svg>

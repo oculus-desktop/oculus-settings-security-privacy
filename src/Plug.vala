@@ -13,6 +13,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
     private const string HISTORY = "tracking";
     private const string LOCKING = "locking";
     private const string LOCATION = "location";
+    private const string REMOTE_CONTROL = "remote-control";
 
     public Plug () {
         GLib.Intl.bindtextdomain (Build.GETTEXT_PACKAGE, Build.LOCALEDIR);
@@ -27,6 +28,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
 
         supported_settings.set ("privacy", HISTORY);
         supported_settings.set ("privacy/location", LOCATION);
+        supported_settings.set ("privacy/remote-control", REMOTE_CONTROL);
         supported_settings.set ("privacy/trash", HOUSEKEEPING);
         supported_settings.set ("security/firewall", FIREWALL);
         supported_settings.set ("security/locking", LOCKING);
@@ -46,6 +48,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
             var firewall = new FirewallPanel ();
             var housekeeping = new HouseKeepingPanel ();
             var location = new LocationPanel ();
+            var remote_control = new RemoteControlPanel ();
 
             stack = new Gtk.Stack ();
             stack.add_titled (tracking, HISTORY, _("Privacy"));
@@ -53,6 +56,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
             stack.add_titled (firewall, FIREWALL, _("Firewall"));
             stack.add_titled (housekeeping, HOUSEKEEPING, _("Housekeeping"));
             stack.add_titled (location, LOCATION, _("Location Services"));
+            stack.add_titled (remote_control, REMOTE_CONTROL, _("Remote Control"));
 
             var settings_sidebar = new Switchboard.SettingsSidebar (stack) {
                 show_title_buttons = true
@@ -109,6 +113,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
             _("Number of days to keep trashed and temporary files")
         ), HOUSEKEEPING);
         map.set ("%s → %s".printf (display_name, _("Location Services")), LOCATION);
+        map.set ("%s → %s".printf (display_name, _("Remote Control")), REMOTE_CONTROL);
         return map;
     }
 }

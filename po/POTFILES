@@ -7,6 +7,7 @@ src/Views/HouseKeepingPanel.vala
 src/Views/LockPanel.vala
 src/Views/TrackPanel.vala
 src/Views/LocationPanel.vala
+src/Views/RemoteControlPanel.vala
 src/Widgets/AppChooser.vala
 src/Widgets/AppRow.vala
 src/Widgets/ClearUsageDialog.vala

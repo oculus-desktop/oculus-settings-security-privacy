@@ -19,6 +19,11 @@
     <file alias="48x48@2/categories/preferences-system-privacy-location.svg" compressed="true" preprocess="xml-stripblanks">icons/location-48.svg</file>
     <file alias="48x48/categories/preferences-system-privacy-location.svg" compressed="true" preprocess="xml-stripblanks">icons/location-48.svg</file>
 
+    <file alias="32x32@2/categories/preferences-system-privacy-remote-control.svg" compressed="true" preprocess="xml-stripblanks">icons/remote-control-32.svg</file>
+    <file alias="32x32/categories/preferences-system-privacy-remote-control.svg" compressed="true" preprocess="xml-stripblanks">icons/remote-control-32.svg</file>
+    <file alias="48x48@2/categories/preferences-system-privacy-remote-control.svg" compressed="true" preprocess="xml-stripblanks">icons/remote-control-48.svg</file>
+    <file alias="48x48/categories/preferences-system-privacy-remote-control.svg" compressed="true" preprocess="xml-stripblanks">icons/remote-control-48.svg</file>
+
     <file alias="32x32@2/devices/network-firewall.svg" compressed="true" preprocess="xml-stripblanks">icons/firewall-32.svg</file>
     <file alias="32x32/devices/network-firewall.svg" compressed="true" preprocess="xml-stripblanks">icons/firewall-32.svg</file>
     <file alias="48x48@2/devices/network-firewall.svg" compressed="true" preprocess="xml-stripblanks">icons/firewall-48.svg</file>
