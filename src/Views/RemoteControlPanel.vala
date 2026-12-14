@@ -4,16 +4,20 @@
  */
 
 /**
- * Oculus Desktop: turns app remote control off, and takes back access that apps were told to remember.
+ * Oculus Desktop: turns app remote control off, and takes back the screen sharing and control that apps
+ * were told to remember.
  * Downstream only; remove if upstream gains an equivalent page.
  */
 public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
     private const string PORTAL_SCHEMA = "com.oculusdesktop.portals.remote-desktop";
     private const string ENABLED_KEY = "remote-desktop-enabled";
-    private const string PERMISSIONS_TABLE = "remote-desktop";
+    // xdg-desktop-portal keeps the choices apps asked it to remember, the Pantheon portal the "Always allow" ones
+    private const string[] CONTROL_TABLES = { "oculus-remote-desktop-always", "remote-desktop" };
+    private const string[] SHARING_TABLES = { "oculus-screencast-always", "screencast" };
 
     private PermissionStore? permission_store;
-    private Gtk.ListBox app_list;
+    private Gtk.ListBox control_list;
+    private Gtk.ListBox sharing_list;
 
     public RemoteControlPanel () {
         // Without the portal's settings there is nothing for the switch to do
@@ -21,7 +25,7 @@ public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
 
         Object (
             activatable: schema != null,
-            description: _("Apps must ask before they control this computer"),
+            description: _("Apps must ask before they share your screen or control this computer"),
             icon: new ThemedIcon ("preferences-system-privacy-remote-control"),
             title: _("Remote Control")
         );
@@ -31,17 +35,14 @@ public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
         // Our icon is only in this plug's resources, which Settings does not search by itself
         Gtk.IconTheme.get_for_display (Gdk.Display.get_default ()).add_resource_path ("/io/elementary/settings/icons");
 
-        app_list = new Gtk.ListBox () {
-            selection_mode = NONE
-        };
-        app_list.set_placeholder (new Gtk.Label (_("No apps have saved access")) {
-            margin_top = 12,
-            margin_bottom = 12
-        });
+        control_list = create_list (_("No apps can control this computer without asking"));
+        sharing_list = create_list (_("No apps can share your screen without asking"));
 
         var box = new Gtk.Box (VERTICAL, 6);
-        box.append (new Granite.HeaderLabel (_("Allowed without asking again")));
-        box.append (new Gtk.Frame (null) { child = app_list });
+        box.append (new Granite.HeaderLabel (_("Control this computer without asking")));
+        box.append (new Gtk.Frame (null) { child = control_list });
+        box.append (new Granite.HeaderLabel (_("Share your screen without asking")) { margin_top = 12 });
+        box.append (new Gtk.Frame (null) { child = sharing_list });
 
         child = new Gtk.ScrolledWindow () {
             child = box,
@@ -60,6 +61,19 @@ public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
         }
 
         connect_store.begin ();
+    }
+
+    private Gtk.ListBox create_list (string placeholder) {
+        var list = new Gtk.ListBox () {
+            selection_mode = NONE
+        };
+        list.set_placeholder (new Gtk.Label (placeholder) {
+            margin_top = 12,
+            margin_bottom = 12,
+            wrap = true
+        });
+
+        return list;
     }
 
     private void update_status () {
@@ -85,35 +99,40 @@ public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
         }
 
         permission_store.changed.connect ((table) => {
-            if (table == PERMISSIONS_TABLE) {
-                load ();
+            if (table in CONTROL_TABLES) {
+                load (control_list, CONTROL_TABLES);
+            } else if (table in SHARING_TABLES) {
+                load (sharing_list, SHARING_TABLES);
             }
         });
-        load ();
+        load (control_list, CONTROL_TABLES);
+        load (sharing_list, SHARING_TABLES);
     }
 
-    // Each entry in the table is one remembered choice. Show one row per app, however many it has.
-    private void load () {
-        var entries = new HashTable<string, GenericArray<string>> (str_hash, str_equal);
+    // Each entry in a table is one remembered choice. Show one row per app, however many it has.
+    private void load (Gtk.ListBox app_list, string[] tables) {
+        var entries = new HashTable<string, GenericArray<Entry>> (str_hash, str_equal);
 
-        try {
-            foreach (unowned var id in permission_store.list (PERMISSIONS_TABLE)) {
-                Variant permissions, data;
-                permission_store.lookup (PERMISSIONS_TABLE, id, out permissions, out data);
+        foreach (unowned var table in tables) {
+            try {
+                foreach (unowned var id in permission_store.list (table)) {
+                    Variant permissions, data;
+                    permission_store.lookup (table, id, out permissions, out data);
 
-                var iter = permissions.iterator ();
-                unowned string app_id;
-                unowned string[] app_permissions;
-                while (iter.next ("{&s^a&s}", out app_id, out app_permissions)) {
-                    if (!entries.contains (app_id)) {
-                        entries[app_id] = new GenericArray<string> ();
+                    var iter = permissions.iterator ();
+                    unowned string app_id;
+                    unowned string[] app_permissions;
+                    while (iter.next ("{&s^a&s}", out app_id, out app_permissions)) {
+                        if (!entries.contains (app_id)) {
+                            entries[app_id] = new GenericArray<Entry> ();
+                        }
+                        entries[app_id].add (new Entry (table, id));
                     }
-                    entries[app_id].add (id);
                 }
+            } catch (Error e) {
+                // A table does not exist until something is remembered
+                debug ("Could not read the permissions: %s", e.message);
             }
-        } catch (Error e) {
-            // The table does not exist until something is remembered
-            debug ("Could not read the permissions: %s", e.message);
         }
 
         // remove_all () would take the placeholder with it
@@ -121,10 +140,12 @@ public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
         while ((row = app_list.get_row_at_index (0)) != null) {
             app_list.remove (row);
         }
-        entries.foreach ((app_id, ids) => app_list.append (create_row (app_id, ids)));
+        entries.foreach ((app_id, app_entries) => app_list.append (create_row (app_list, tables, app_id, app_entries)));
     }
 
-    private Gtk.Widget create_row (string app_id, GenericArray<string> ids) {
+    private Gtk.Widget create_row (
+        Gtk.ListBox app_list, string[] tables, string app_id, GenericArray<Entry> entries
+    ) {
         var app_info = new DesktopAppInfo (app_id + ".desktop");
 
         var image = new Gtk.Image () {
@@ -148,14 +169,14 @@ public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
             valign = CENTER
         };
         button.clicked.connect (() => {
-            try {
-                for (uint i = 0; i < ids.length; i++) {
-                    permission_store.delete (PERMISSIONS_TABLE, ids[i]);
+            for (uint i = 0; i < entries.length; i++) {
+                try {
+                    permission_store.delete (entries[i].table, entries[i].id);
+                } catch (Error e) {
+                    warning ("Could not remove access: %s", e.message);
                 }
-            } catch (Error e) {
-                warning ("Could not remove access: %s", e.message);
             }
-            load ();
+            load (app_list, tables);
         });
 
         var box = new Gtk.Box (HORIZONTAL, 12) {
@@ -172,5 +193,14 @@ public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
             activatable = false,
             child = box
         };
+    }
+
+    private class Entry : Object {
+        public string table { get; construct; }
+        public string id { get; construct; }
+
+        public Entry (string table, string id) {
+            Object (table: table, id: id);
+        }
     }
 }
