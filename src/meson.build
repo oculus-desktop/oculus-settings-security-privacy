@@ -5,10 +5,9 @@ pkgdatadir_declaration = configure_file(
 )
 
 plug_files = files(
-    'BlackList.vala',
     'Plug.vala',
     'FirewallHelpers.vala',
-    'ZGUtilities.vala',
+    'DBus/Activity.vala',
     'DBus/PermissionStore.vala',
     'Views/FirewallPanel.vala',
     'Views/HouseKeepingPanel.vala',
@@ -18,9 +17,7 @@ plug_files = files(
     'Views/RemoteControlPanel.vala',
     'Widgets/AppChooser.vala',
     'Widgets/AppRow.vala',
-    'Widgets/ClearUsageDialog.vala',
-    'Widgets/ExcludeTreeView.vala',
-    'Widgets/IncludeTreeView.vala'
+    'Widgets/ClearUsageDialog.vala'
 )
 
 plug_dependencies = [
@@ -30,7 +27,6 @@ plug_dependencies = [
         dependency('granite-7'),
         dependency('gtk4', version: '>= 4.10'),
         dependency('libadwaita-1', version: '>= 1.5'),
-        dependency('zeitgeist-2.0'),
         meson.get_compiler('vala').find_library('posix'),
         polkit_dep,
         switchboard_dep

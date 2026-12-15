@@ -12,12 +12,11 @@ public class SecurityPrivacy.Widgets.ClearUsageDialog : Granite.MessageDialog {
     private Gtk.CheckButton past_hour_radio;
     private Gtk.CheckButton past_day_radio;
     private Gtk.CheckButton past_week_radio;
-    private Gtk.RecentManager recent;
+    public SecurityPrivacy.Activity activity { get; construct; }
 
-    private List<Gtk.RecentInfo> items;
-
-    public ClearUsageDialog () {
+    public ClearUsageDialog (SecurityPrivacy.Activity activity) {
         Object (
+            activity: activity,
             buttons: Gtk.ButtonsType.CANCEL,
             image_icon: new ThemedIcon ("document-open-recent"),
             badge_icon: new ThemedIcon ("edit-delete"),
@@ -27,8 +26,6 @@ public class SecurityPrivacy.Widgets.ClearUsageDialog : Granite.MessageDialog {
     }
 
     construct {
-        recent = new Gtk.RecentManager ();
-
         past_hour_radio = new Gtk.CheckButton.with_label (_("The past hour")) {
             active = true
         };
@@ -80,122 +77,34 @@ public class SecurityPrivacy.Widgets.ClearUsageDialog : Granite.MessageDialog {
         });
     }
 
-    private async void delete_history (Zeitgeist.TimeRange tr) {
-        var events = new GenericArray<Zeitgeist.Event> ();
-        events.add (new Zeitgeist.Event ());
-        var zg_log = new Zeitgeist.Log ();
-        try {
-            uint32[] ids = yield zg_log.find_event_ids (tr, events, Zeitgeist.StorageState.ANY, 0, 0, null);
-            Array<uint32> del_ids = new Array<uint32> ();
-            del_ids.append_vals (ids, ids.length);
-            yield zg_log.delete_events (del_ids, null);
-        } catch (Error e) {
-            critical (e.message);
-        }
+    private static int64 day_start (DateTime date) {
+        return new DateTime.local (date.get_year (), date.get_month (), date.get_day_of_month (), 0, 0, 0).to_unix ();
     }
 
+    /* The service also takes the entries of that time out of the lists of recently used files */
     private void on_clear_data () {
-        Zeitgeist.TimeRange tr;
+        var now = new DateTime.now_utc ().to_unix ();
+        int64 from = 0;
+        var to = int64.MAX;
 
-        if (past_hour_radio.active == true) {
-            int range = 360000;//60*60*1000;
-            int64 end = Zeitgeist.Timestamp.from_now ();
-            int64 start = end - range;
-            tr = new Zeitgeist.TimeRange (start, end);
-            delete_history.begin (tr);
-
-            //  Deletes files added in the last hour
-            if (recent.size > 0) {
-                var past_hour = new DateTime.now_local ().add_hours (-1);
-
-                foreach (unowned var recent_info in recent.get_items ()) {
-                    if (recent_info.get_added ().compare (past_hour) >= 0) {
-                        try {
-                            recent.remove_item (recent_info.get_uri ());
-                        } catch (Error err) {
-                            critical (err.message);
-                        }
-                    }
-                }
-            }
-        } else if (past_day_radio.active == true) {
-            int range = 8640000;//24*60*60*1000;
-            int64 end = Zeitgeist.Timestamp.from_now ();
-            int64 start = end - range;
-            tr = new Zeitgeist.TimeRange (start, end);
-            delete_history.begin (tr);
-
-            //  Deletes files added in the last day
-            if (recent.size > 0) {
-                items = recent.get_items ();
-
-                try {
-                    foreach (var item in items) {
-                        if (item.get_age () <= 1) {
-                            recent.remove_item (item.get_uri ());
-                        }
-                    }
-                } catch (Error err) {
-                    critical (err.message);
-                }
-            }
-        } else if (past_week_radio.active == true) {
-            int range = 60480000;//7*24*60*60*1000;
-            int64 end = Zeitgeist.Timestamp.from_now ();
-            int64 start = end - range;
-            tr = new Zeitgeist.TimeRange (start, end);
-            delete_history.begin (tr);
-
-            //  Deletes files added in the last week
-            if (recent.size > 0) {
-                items = recent.get_items ();
-
-                try {
-                    foreach (var item in items) {
-                        if (item.get_age () <= 7) {
-                            recent.remove_item (item.get_uri ());
-                        }
-                    }
-                } catch (Error err) {
-                    critical (err.message);
-                }
-            }
-        } else if (from_radio.active == true) {
-            int64 start = from_datepicker.date.to_unix () * 1000;
-            int64 end = to_datepicker.date.to_unix () * 1000;
-            tr = new Zeitgeist.TimeRange (start, end);
-            delete_history.begin (tr);
-
-            //  Deletes files added during the given period
-            if (recent.size > 0) {
-                foreach (unowned var recent_info in recent.get_items ()) {
-                    var info_added = recent_info.get_added ();
-                    if (
-                        info_added.compare (from_datepicker.date) >= 0 &&
-                        info_added.compare (to_datepicker.date) <= 0
-                    ) {
-                        try {
-                            recent.remove_item (recent_info.get_uri ());
-                        } catch (Error err) {
-                            critical (err.message);
-                        }
-                    }
-                }
-            }
-        } else if (all_time_radio.active == true) {
-            tr = new Zeitgeist.TimeRange.anytime ();
-            delete_history.begin (tr);
-
-            //  Deletes all recent files
-            if (recent.size > 0) {
-                try {
-                    recent.purge_items ();
-                } catch (Error err) {
-                    critical (err.message);
-                }
-            }
+        if (past_hour_radio.active) {
+            from = now - 60 * 60;
+        } else if (past_day_radio.active) {
+            from = now - 24 * 60 * 60;
+        } else if (past_week_radio.active) {
+            from = now - 7 * 24 * 60 * 60;
+        } else if (from_radio.active) {
+            from = day_start (from_datepicker.date);
+            // Up to the end of the last day
+            to = day_start (to_datepicker.date.add_days (1));
         }
 
-        hide ();
+        activity.clear.begin (from, to, (obj, res) => {
+            try {
+                activity.clear.end (res);
+            } catch (Error e) {
+                warning ("Could not clear the history: %s", e.message);
+            }
+        });
     }
 }
