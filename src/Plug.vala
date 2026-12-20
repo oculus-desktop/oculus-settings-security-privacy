@@ -14,6 +14,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
     private const string LOCKING = "locking";
     private const string LOCATION = "location";
     private const string REMOTE_CONTROL = "remote-control";
+    private const string APP_ACCESS = "app-access";
 
     public Plug () {
         GLib.Intl.bindtextdomain (Build.GETTEXT_PACKAGE, Build.LOCALEDIR);
@@ -32,6 +33,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
         supported_settings.set ("privacy/trash", HOUSEKEEPING);
         supported_settings.set ("security/firewall", FIREWALL);
         supported_settings.set ("security/locking", LOCKING);
+        supported_settings.set ("security/app-access", APP_ACCESS);
         supported_settings.set ("security", null);
 
         // DEPRECATED
@@ -49,6 +51,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
             var housekeeping = new HouseKeepingPanel ();
             var location = new LocationPanel ();
             var remote_control = new RemoteControlPanel ();
+            var app_access = new AppAccessPanel ();
 
             stack = new Gtk.Stack ();
             stack.add_titled (tracking, HISTORY, _("Privacy"));
@@ -57,6 +60,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
             stack.add_titled (housekeeping, HOUSEKEEPING, _("Housekeeping"));
             stack.add_titled (location, LOCATION, _("Location Services"));
             stack.add_titled (remote_control, REMOTE_CONTROL, _("Remote Control"));
+            stack.add_titled (app_access, APP_ACCESS, _("App Access"));
 
             var settings_sidebar = new Switchboard.SettingsSidebar (stack) {
                 show_title_buttons = true
@@ -114,6 +118,7 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
         ), HOUSEKEEPING);
         map.set ("%s → %s".printf (display_name, _("Location Services")), LOCATION);
         map.set ("%s → %s".printf (display_name, _("Remote Control")), REMOTE_CONTROL);
+        map.set ("%s → %s".printf (display_name, _("App Access")), APP_ACCESS);
         return map;
     }
 }

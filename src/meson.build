@@ -15,6 +15,7 @@ plug_files = files(
     'Views/TrackPanel.vala',
     'Views/LocationPanel.vala',
     'Views/RemoteControlPanel.vala',
+    'Views/AppAccessPanel.vala',
     'Widgets/AppChooser.vala',
     'Widgets/AppRow.vala',
     'Widgets/ClearUsageDialog.vala'
@@ -26,6 +27,7 @@ plug_dependencies = [
         dependency('gobject-2.0'),
         dependency('granite-7'),
         dependency('gtk4', version: '>= 4.10'),
+        dependency('json-glib-1.0'),
         dependency('libadwaita-1', version: '>= 1.5'),
         meson.get_compiler('vala').find_library('posix'),
         polkit_dep,
