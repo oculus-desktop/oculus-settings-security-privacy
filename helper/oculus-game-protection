@@ -1,0 +1,101 @@
+#!/usr/bin/python3
+# SPDX-FileCopyrightText: 2026 Oculus Desktop Project
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Game protection: the kernel arguments that Easy Anti-Cheat on Linux asks for, owned by one bootc source so that
+turning them off takes away exactly these and nothing else on the kernel command line.
+
+  status    print {"state": "on" | "off" | "pending-on" | "pending-off", "arguments": [...]}
+  on        stage the arguments for the next start
+  off       stage their removal for the next start
+
+Run as root through pkexec by Security & Privacy. "pending" is a change that is staged and has not been started yet:
+the helper writes down what it staged, and /proc/cmdline says what is running.
+"""
+import json
+import os
+import subprocess
+import sys
+
+SOURCE = "oculus-game-protection"
+ARGUMENTS = ("lockdown=integrity", "iommu.passthrough=0", "intel_iommu=on", "sysctl.kernel.kexec_load_disabled=1")
+STATE = "/var/lib/oculus-game-protection/wanted"
+
+
+class Refused(Exception):
+    pass
+
+
+def run(argv):
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise Refused((result.stderr or result.stdout).strip() or "%s failed" % argv[0])
+    return result.stdout
+
+
+def running(cmdline="/proc/cmdline"):
+    with open(cmdline) as handle:
+        return handle.read().split()
+
+
+def wanted(state=STATE):
+    try:
+        with open(state) as handle:
+            return handle.read().strip() or None
+    except FileNotFoundError:
+        return None
+
+
+def status(cmdline="/proc/cmdline", state=STATE):
+    on_now = all(argument in running(cmdline) for argument in ARGUMENTS)
+    want = wanted(state)
+    if want == "on" and not on_now:
+        name = "pending-on"
+    elif want == "off" and on_now:
+        name = "pending-off"
+    else:
+        name = "on" if on_now else "off"
+    return {"state": name, "arguments": list(ARGUMENTS)}
+
+
+def staged(runner=run):
+    return json.loads(runner(["bootc", "status", "--format", "json"])).get("status", {}).get("staged") is not None
+
+
+def change(switch, runner=run, cmdline="/proc/cmdline", state=STATE):
+    if switch not in ("on", "off"):
+        raise Refused("Game protection: on or off")
+    try:
+        runner(["bootc", "loader-entries", "set-options-for-source", "--help"])
+    except (Refused, OSError):
+        raise Refused("This version of bootc cannot set kernel arguments by source. Update the system first")
+    current = status(cmdline, state)["state"]
+    if current in ("on", "off") and current == switch:
+        return status(cmdline, state)
+    # A change of our own that is waiting for the restart may be replaced; any other waiting update may not
+    if current in ("on", "off") and staged(runner):
+        raise Refused("An update is waiting to be installed. Restart first, then try again")
+    command = ["bootc", "loader-entries", "set-options-for-source", "--source", SOURCE]
+    if switch == "on":
+        command += ["--options", " ".join(ARGUMENTS)]
+    runner(command)
+    os.makedirs(os.path.dirname(state), exist_ok=True)
+    with open(state, "w") as handle:
+        handle.write(switch + "\n")
+    return status(cmdline, state)
+
+
+def main(argv):
+    if len(argv) != 1 or argv[0] not in ("status", "on", "off"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        print(json.dumps(status() if argv[0] == "status" else change(argv[0])))
+    except (Refused, OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+    sys.exit(main(sys.argv[1:]))

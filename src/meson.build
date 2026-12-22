@@ -16,6 +16,7 @@ plug_files = files(
     'Views/LocationPanel.vala',
     'Views/RemoteControlPanel.vala',
     'Views/AppAccessPanel.vala',
+    'Views/GameProtectionPanel.vala',
     'Widgets/AppChooser.vala',
     'Widgets/AppRow.vala',
     'Widgets/ClearUsageDialog.vala'

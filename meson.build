@@ -43,3 +43,7 @@ subdir('src')
 subdir('po')
 
 gnome.post_install(glib_compile_schemas: true)
+
+test('game protection helper', find_program('python3'),
+    args: ['-m', 'unittest', 'discover', '-s', meson.project_source_root() / 'tests'],
+    workdir: meson.project_source_root() / 'tests')
