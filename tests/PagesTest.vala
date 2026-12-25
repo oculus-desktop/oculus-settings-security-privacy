@@ -995,6 +995,17 @@ private void the_plug_opens_the_page_asked_for () {
     settle ();
 }
 
+private void set_up (void* fixture) {
+    Fake.clear_calls ();
+}
+
+/* A case that stopped half way must not leave its windows to the next one */
+private void tear_down (void* fixture) {
+    foreach (unowned var window in Gtk.Window.list_toplevels ()) {
+        ((Gtk.Window) window).destroy ();
+    }
+}
+
 public static int main (string[] args) {
     var no_display = Environment.get_variable ("DISPLAY") == null
         && Environment.get_variable ("WAYLAND_DISPLAY") == null;
@@ -1063,22 +1074,30 @@ public static int main (string[] args) {
     system_bus.exit_on_close = false;
     GameProtectionPanel.system_root = root + "/bare";
 
-    Test.add_func ("/locking", locking_switches_are_the_settings);
-    Test.add_func ("/housekeeping", housekeeping_says_how_much_is_cleaned);
-    Test.add_func ("/remote-control", remote_control_lists_and_forgets_apps);
-    Test.add_func ("/location", location_lists_installed_apps_and_saves_the_choice);
-    Test.add_func ("/app-access", app_access_describes_and_removes_grants);
-    Test.add_func ("/game-protection/firmware", game_protection_reports_the_firmware);
-    Test.add_func ("/game-protection/switch", game_protection_switches_through_the_helper);
-    Test.add_func ("/history/shown", history_shows_what_was_recorded);
-    Test.add_func ("/history/managed", history_managed_by_a_parent_cannot_be_changed);
-    Test.add_func ("/history/clear", clearing_history_covers_the_chosen_time);
-    Test.add_func ("/firewall/locked", firewall_stays_locked_without_permission);
-    Test.add_func ("/firewall/stopped", firewall_that_is_stopped_can_be_started);
-    Test.add_func ("/firewall/protection", firewall_shows_and_changes_the_protection);
-    Test.add_func ("/firewall/rules", firewall_rules_are_turned_off_kept_and_deleted);
-    Test.add_func ("/firewall/add-rule", firewall_adds_the_rule_described);
-    Test.add_func ("/plug", the_plug_opens_the_page_asked_for);
+    var pages_suite = new TestSuite ("pages");
+    var game_protection_suite = new TestSuite ("game-protection");
+    var history_suite = new TestSuite ("history");
+    var firewall_suite = new TestSuite ("firewall");
+    pages_suite.add (new TestCase ("locking", set_up, (fixture) => locking_switches_are_the_settings (), tear_down));
+    pages_suite.add (new TestCase ("housekeeping", set_up, (fixture) => housekeeping_says_how_much_is_cleaned (), tear_down));
+    pages_suite.add (new TestCase ("remote-control", set_up, (fixture) => remote_control_lists_and_forgets_apps (), tear_down));
+    pages_suite.add (new TestCase ("location", set_up, (fixture) => location_lists_installed_apps_and_saves_the_choice (), tear_down));
+    pages_suite.add (new TestCase ("app-access", set_up, (fixture) => app_access_describes_and_removes_grants (), tear_down));
+    game_protection_suite.add (new TestCase ("firmware", set_up, (fixture) => game_protection_reports_the_firmware (), tear_down));
+    game_protection_suite.add (new TestCase ("switch", set_up, (fixture) => game_protection_switches_through_the_helper (), tear_down));
+    history_suite.add (new TestCase ("shown", set_up, (fixture) => history_shows_what_was_recorded (), tear_down));
+    history_suite.add (new TestCase ("managed", set_up, (fixture) => history_managed_by_a_parent_cannot_be_changed (), tear_down));
+    history_suite.add (new TestCase ("clear", set_up, (fixture) => clearing_history_covers_the_chosen_time (), tear_down));
+    firewall_suite.add (new TestCase ("locked", set_up, (fixture) => firewall_stays_locked_without_permission (), tear_down));
+    firewall_suite.add (new TestCase ("stopped", set_up, (fixture) => firewall_that_is_stopped_can_be_started (), tear_down));
+    firewall_suite.add (new TestCase ("protection", set_up, (fixture) => firewall_shows_and_changes_the_protection (), tear_down));
+    firewall_suite.add (new TestCase ("rules", set_up, (fixture) => firewall_rules_are_turned_off_kept_and_deleted (), tear_down));
+    firewall_suite.add (new TestCase ("add-rule", set_up, (fixture) => firewall_adds_the_rule_described (), tear_down));
+    pages_suite.add (new TestCase ("plug", set_up, (fixture) => the_plug_opens_the_page_asked_for (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) pages_suite);
+    TestSuite.get_root ().add_suite ((owned) game_protection_suite);
+    TestSuite.get_root ().add_suite ((owned) history_suite);
+    TestSuite.get_root ().add_suite ((owned) firewall_suite);
     var result = Test.run ();
     // Stopped by hand, and never released: releasing it waits for GTK to let go of the bus, which it does not
     test_bus.stop ();

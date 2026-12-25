@@ -143,7 +143,6 @@ private void rich_rules_are_read_back () {
 }
 
 private void reads_the_state_of_firewalld () {
-    reset ();
     assert_true (FirewallHelpers.get_status ());
     assert_true (FirewallHelpers.is_running ());
     reply ("Get", "(<'FAILED'>,)");
@@ -169,7 +168,6 @@ private void reads_the_state_of_firewalld () {
 }
 
 private void a_failed_call_keeps_the_message () {
-    reset ();
     mutex.lock ();
     failures["setDefaultZone"] = "INVALID_ZONE: dmz";
     mutex.unlock ();
@@ -194,7 +192,6 @@ private string[] systemd_calls () {
 }
 
 private void switching_on_and_off_goes_through_systemd () {
-    reset ();
     FirewallHelpers.set_status (true);
     assert_cmpstr (
         string.joinv ("; ", systemd_calls ()), EQ,
@@ -211,7 +208,6 @@ private void switching_on_and_off_goes_through_systemd () {
 }
 
 private void lists_ports_services_and_rules () {
-    reset ();
     reply ("getRichRules", "(['%s', 'rule service name=\"x\" accept'],)".printf (SSH));
     reply ("getPolicyNames", "(['oculus-egress'],)");
     var rules = FirewallHelpers.get_rules ();
@@ -234,7 +230,6 @@ private void lists_ports_services_and_rules () {
 
 // A rule with a time limit must never end up in the saved configuration
 private void temporary_rules_are_not_saved () {
-    reset ();
     var rule = new FirewallHelpers.Rule ();
     rule.service = "ssh";
     rule.timeout = 600;
@@ -264,7 +259,6 @@ private void temporary_rules_are_not_saved () {
 }
 
 private void outgoing_rules_live_in_a_policy () {
-    reset ();
     var rule = new FirewallHelpers.Rule ();
     rule.direction = OUT;
     rule.action = DENY;
@@ -288,7 +282,6 @@ private void outgoing_rules_live_in_a_policy () {
 }
 
 private void zone_interface_and_logging_changes () {
-    reset ();
     FirewallHelpers.set_interface_zone ("eth0", "public");
     assert_cmpstr (made ("changeZoneOfInterface")[0], EQ, "changeZoneOfInterface ('public', 'eth0')");
     FirewallHelpers.set_panic_mode (true);
@@ -307,7 +300,6 @@ private void zone_interface_and_logging_changes () {
 }
 
 private void exit_node_forwarding_is_a_policy () {
-    reset ();
     FirewallHelpers.set_tailnet_forwarding (true);
     var added = made ("addPolicy")[0];
     assert_true (added.contains ("'oculus-tailscale-forward'") && added.contains ("'masquerade': <true>"));
@@ -323,7 +315,6 @@ private void exit_node_forwarding_is_a_policy () {
 }
 
 private void other_policies_are_described () {
-    reset ();
     reply ("getPolicies", "(['oculus-egress', 'forward'],)");
     reply ("getPolicySettings",
         "({'short': <'Forwarding'>, 'target': <'ACCEPT'>, 'ingress_zones': <['home']>, 'egress_zones': <['ANY']>},)");
@@ -336,7 +327,6 @@ private void other_policies_are_described () {
 }
 
 private void loading_reads_ahead () {
-    reset ();
     var loop = new MainLoop ();
     FirewallHelpers.load.begin (() => loop.quit ());
     loop.run ();
@@ -348,6 +338,15 @@ private void loading_reads_ahead () {
     assert_cmpuint (made ("getDefaultZone").length, EQ, asked);
     FirewallHelpers.done_loading ();
     assert_cmpstr (FirewallHelpers.get_default_zone (), EQ, "public");
+}
+
+/* Each case starts with firewalld running with its usual zones, and nothing asked of it yet */
+private void set_up (void* fixture) {
+    reset ();
+}
+
+private void tear_down (void* fixture) {
+    FirewallHelpers.done_loading ();
 }
 
 public static int main (string[] args) {
@@ -382,18 +381,22 @@ public static int main (string[] args) {
         error ("%s", e.message);
     }
 
-    Test.add_func ("/rules/write", rich_rules_are_written_as_firewalld_expects);
-    Test.add_func ("/rules/read", rich_rules_are_read_back);
-    Test.add_func ("/firewalld/state", reads_the_state_of_firewalld);
-    Test.add_func ("/firewalld/failure", a_failed_call_keeps_the_message);
-    Test.add_func ("/firewalld/on-off", switching_on_and_off_goes_through_systemd);
-    Test.add_func ("/firewalld/list-remove", lists_ports_services_and_rules);
-    Test.add_func ("/firewalld/temporary", temporary_rules_are_not_saved);
-    Test.add_func ("/firewalld/outgoing", outgoing_rules_live_in_a_policy);
-    Test.add_func ("/firewalld/changes", zone_interface_and_logging_changes);
-    Test.add_func ("/firewalld/forwarding", exit_node_forwarding_is_a_policy);
-    Test.add_func ("/firewalld/policies", other_policies_are_described);
-    Test.add_func ("/firewalld/load", loading_reads_ahead);
+    var rules_suite = new TestSuite ("rules");
+    var firewalld_suite = new TestSuite ("firewalld");
+    rules_suite.add (new TestCase ("write", set_up, (fixture) => rich_rules_are_written_as_firewalld_expects (), tear_down));
+    rules_suite.add (new TestCase ("read", set_up, (fixture) => rich_rules_are_read_back (), tear_down));
+    firewalld_suite.add (new TestCase ("state", set_up, (fixture) => reads_the_state_of_firewalld (), tear_down));
+    firewalld_suite.add (new TestCase ("failure", set_up, (fixture) => a_failed_call_keeps_the_message (), tear_down));
+    firewalld_suite.add (new TestCase ("on-off", set_up, (fixture) => switching_on_and_off_goes_through_systemd (), tear_down));
+    firewalld_suite.add (new TestCase ("list-remove", set_up, (fixture) => lists_ports_services_and_rules (), tear_down));
+    firewalld_suite.add (new TestCase ("temporary", set_up, (fixture) => temporary_rules_are_not_saved (), tear_down));
+    firewalld_suite.add (new TestCase ("outgoing", set_up, (fixture) => outgoing_rules_live_in_a_policy (), tear_down));
+    firewalld_suite.add (new TestCase ("changes", set_up, (fixture) => zone_interface_and_logging_changes (), tear_down));
+    firewalld_suite.add (new TestCase ("forwarding", set_up, (fixture) => exit_node_forwarding_is_a_policy (), tear_down));
+    firewalld_suite.add (new TestCase ("policies", set_up, (fixture) => other_policies_are_described (), tear_down));
+    firewalld_suite.add (new TestCase ("load", set_up, (fixture) => loading_reads_ahead (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) rules_suite);
+    TestSuite.get_root ().add_suite ((owned) firewalld_suite);
     var result = Test.run ();
     test_bus.stop ();
     return result;
