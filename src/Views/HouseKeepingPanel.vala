@@ -46,7 +46,7 @@ public class SecurityPrivacy.HouseKeepingPanel : Switchboard.SettingsPage {
             pixel_size = 24
         });
         temp_files_grid.append (new Gtk.Label (_("Old temporary files")));
-        temp_files_grid.set_parent (temp_files_check);
+        temp_files_check.child = temp_files_grid;
 
         download_files_check = new Gtk.CheckButton () {
             halign = Gtk.Align.START,
@@ -59,7 +59,7 @@ public class SecurityPrivacy.HouseKeepingPanel : Switchboard.SettingsPage {
             pixel_size = 24
         });
         download_files_box.append (new Gtk.Label (_("Downloaded files")));
-        download_files_box.set_parent (download_files_check);
+        download_files_check.child = download_files_box;
 
         var screenshot_files_grid = new Gtk.Box (HORIZONTAL, 0);
         screenshot_files_grid.append (new Gtk.Image.from_icon_name ("folder-screenshots") {
@@ -72,7 +72,7 @@ public class SecurityPrivacy.HouseKeepingPanel : Switchboard.SettingsPage {
             halign = Gtk.Align.START,
             margin_start = 12
         };
-        screenshot_files_grid.set_parent (screenshot_files_check);
+        screenshot_files_check.child = screenshot_files_grid;
 
         trash_files_check = new Gtk.CheckButton () {
             halign = Gtk.Align.START,
@@ -86,7 +86,7 @@ public class SecurityPrivacy.HouseKeepingPanel : Switchboard.SettingsPage {
             pixel_size = 24
         });
         trash_files_grid.append (new Gtk.Label (_("Trashed files")));
-        trash_files_grid.set_parent (trash_files_check);
+        trash_files_check.child = trash_files_grid;
 
         spin_header_label = new Granite.HeaderLabel (_("Delete Old Files After:"));
 

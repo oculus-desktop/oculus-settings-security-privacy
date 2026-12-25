@@ -23,3 +23,22 @@ test('firewall', executable(
     ],
     build_by_default: false,
 ), env: {'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(), 'GSETTINGS_BACKEND': 'memory'}, depends: schemas)
+
+# The pages, against stand-ins for the services they talk to. Exits 77 without a display.
+configure_file(
+    input: 'schemas' / 'others.gschema.xml',
+    output: 'others.gschema.xml',
+    copy: true,
+)
+
+test('pages', executable(
+    'test-pages',
+    'FakeServices.vala',
+    'PagesTest.vala',
+    pkgdatadir_declaration,
+    plug_files,
+    plug_resources,
+    dependencies: plug_dependencies,
+    build_by_default: false,
+), env: {'GSETTINGS_SCHEMA_DIR': meson.current_build_dir(), 'GSETTINGS_BACKEND': 'memory'}, depends: schemas,
+    timeout: 120)

@@ -619,7 +619,8 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
                 break;
         }
 
-        var ports = rule.to_ports.replace (":", "–");
+        // firewalld writes ranges with a hyphen, the page's own dialog with a colon
+        var ports = rule.to_ports.replace (":", "–").replace ("-", "–");
         string what;
         if (ports == "") {
             what = protocol;
@@ -831,18 +832,21 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         header.pack_start (cancel_button);
         header.pack_end (add_button);
 
+        var form = new Gtk.Box (VERTICAL, 0) {
+            margin_top = 12,
+            margin_bottom = 12,
+            margin_start = 12,
+            margin_end = 12
+        };
+        form.append (group);
+
+        // The scrolled window puts a viewport around the box, so its child is not the box
         var toolbar = new Adw.ToolbarView () {
             content = new Gtk.ScrolledWindow () {
-                child = new Gtk.Box (VERTICAL, 0) {
-                    margin_top = 12,
-                    margin_bottom = 12,
-                    margin_start = 12,
-                    margin_end = 12
-                },
+                child = form,
                 propagate_natural_height = true
             }
         };
-        ((Gtk.Box) ((Gtk.ScrolledWindow) toolbar.content).child).append (group);
         toolbar.add_top_bar (header);
 
         var dialog = new Adw.Dialog () {

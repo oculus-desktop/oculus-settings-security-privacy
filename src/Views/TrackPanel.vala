@@ -285,7 +285,11 @@ public class SecurityPrivacy.TrackPanel : Switchboard.SettingsPage {
     }
 
     private void fill_history (GenericArray<Entry> entries) {
-        history_list.remove_all ();
+        // remove_all () would take the placeholder with it
+        Gtk.ListBoxRow? old;
+        while ((old = history_list.get_row_at_index (0)) != null) {
+            history_list.remove (old);
+        }
         var clock = new GLib.Settings ("org.gnome.desktop.interface").get_string ("clock-format");
         var format = Granite.DateTime.get_default_time_format (clock == "12h", false);
         var day = "";

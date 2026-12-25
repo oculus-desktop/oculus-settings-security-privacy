@@ -17,6 +17,9 @@ public class SecurityPrivacy.GameProtectionPanel : Switchboard.SettingsPage {
     private Gtk.ListBox checks;
     private bool loading = true;
 
+    // Where /sys and /dev are looked for; tests point it at a folder of their own
+    internal static string system_root = "";
+
     public GameProtectionPanel () {
         Object (
             activatable: true,
@@ -92,17 +95,17 @@ public class SecurityPrivacy.GameProtectionPanel : Switchboard.SettingsPage {
     }
 
     private static bool? secure_boot_state () {
-        if (!FileUtils.test ("/sys/firmware/efi", FileTest.IS_DIR)) {
+        if (!FileUtils.test (system_root + "/sys/firmware/efi", FileTest.IS_DIR)) {
             return false;
         }
 
         try {
-            Dir dir = Dir.open ("/sys/firmware/efi/efivars");
+            Dir dir = Dir.open (system_root + "/sys/firmware/efi/efivars");
             string? name;
             while ((name = dir.read_name ()) != null) {
                 if (name.has_prefix ("SecureBoot-")) {
                     uint8[] data;
-                    FileUtils.get_data (Path.build_filename ("/sys/firmware/efi/efivars", name), out data);
+                    FileUtils.get_data (Path.build_filename (system_root + "/sys/firmware/efi/efivars", name), out data);
                     return data.length > 0 && data[data.length - 1] == 1;
                 }
             }
@@ -114,12 +117,12 @@ public class SecurityPrivacy.GameProtectionPanel : Switchboard.SettingsPage {
     }
 
     private static bool? tpm_state () {
-        return FileUtils.test ("/dev/tpmrm0", FileTest.EXISTS) || FileUtils.test ("/sys/class/tpm/tpm0", FileTest.EXISTS);
+        return FileUtils.test (system_root + "/dev/tpmrm0", FileTest.EXISTS) || FileUtils.test (system_root + "/sys/class/tpm/tpm0", FileTest.EXISTS);
     }
 
     private static bool? iommu_state () {
         try {
-            var dir = Dir.open ("/sys/kernel/iommu_groups");
+            var dir = Dir.open (system_root + "/sys/kernel/iommu_groups");
             return dir.read_name () != null;
         } catch (Error e) {
             return false;

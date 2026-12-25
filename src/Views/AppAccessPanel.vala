@@ -45,7 +45,11 @@ public class SecurityPrivacy.AppAccessPanel : Switchboard.SettingsPage {
                                         DBusCallFlags.NONE, -1);
             var grants = Json.from_string (reply.get_child_value (0).get_string ()).get_array ();
 
-            list.remove_all ();
+            // remove_all () would take the placeholder with it
+            Gtk.ListBoxRow? old;
+            while ((old = list.get_row_at_index (0)) != null) {
+                list.remove (old);
+            }
             foreach (unowned var node in grants.get_elements ()) {
                 list.append (row (node.get_object ()));
             }

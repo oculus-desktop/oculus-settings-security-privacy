@@ -96,8 +96,8 @@ public class SecurityPrivacy.Plug : Switchboard.Plug {
         map.set ("%s → %s".printf (display_name, _("History")), HISTORY);
         map.set ("%s → %s → %s".printf (display_name, _("History"), _("Clear History")), HISTORY);
         map.set ("%s → %s".printf (display_name, _("Locking")), LOCKING);
-        map.set ("%s → %s → %s".printf (display_name, _("Locking"), _("Lock on sleep")), HISTORY);
-        map.set ("%s → %s → %s".printf (display_name, _("Locking"), _("Lock after sceen turns off")), HISTORY);
+        map.set ("%s → %s → %s".printf (display_name, _("Locking"), _("Lock on sleep")), LOCKING);
+        map.set ("%s → %s → %s".printf (display_name, _("Locking"), _("Lock after sceen turns off")), LOCKING);
         map.set ("%s → %s".printf (display_name, _("Firewall")), FIREWALL);
         map.set ("%s → %s".printf (display_name, _("Housekeeping")), HOUSEKEEPING);
         map.set ("%s → %s → %s".printf (

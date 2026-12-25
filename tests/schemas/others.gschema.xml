@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Stand-ins for schemas other packages install, so the page tests do not depend on them -->
+<schemalist>
+  <schema id="io.elementary.desktop.screensaver" path="/io/elementary/desktop/screensaver/">
+    <key name="lock-on-suspend" type="b"><default>false</default></key>
+  </schema>
+  <schema id="io.elementary.settings-daemon.housekeeping" path="/io/elementary/settings-daemon/housekeeping/">
+    <key name="cleanup-downloads-folder" type="b"><default>false</default></key>
+    <key name="cleanup-screenshots-folder" type="b"><default>false</default></key>
+    <key name="cleanup-temp-folder" type="b"><default>false</default></key>
+    <key name="cleanup-trash-folder" type="b"><default>false</default></key>
+    <key name="old-files-age" type="i"><default>30</default></key>
+  </schema>
+  <schema id="com.oculusdesktop.portals.remote-desktop" path="/com/oculusdesktop/portals/remote-desktop/">
+    <key name="remote-desktop-enabled" type="b"><default>true</default></key>
+  </schema>
+</schemalist>
