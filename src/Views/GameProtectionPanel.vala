@@ -69,12 +69,7 @@ public class SecurityPrivacy.GameProtectionPanel : Switchboard.SettingsPage {
             css_classes = { "dim-label" }
         });
 
-        child = new Gtk.ScrolledWindow () {
-            child = box,
-            hexpand = true,
-            vexpand = true,
-            hscrollbar_policy = NEVER
-        };
+        child = box;
         show_end_title_buttons = true;
 
         status_switch.tooltip_text = _("Protect against cheating");

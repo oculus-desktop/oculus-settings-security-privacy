@@ -44,12 +44,7 @@ public class SecurityPrivacy.RemoteControlPanel : Switchboard.SettingsPage {
         box.append (new Granite.HeaderLabel (_("Share your screen without asking")) { margin_top = 12 });
         box.append (new Gtk.Frame (null) { child = sharing_list });
 
-        child = new Gtk.ScrolledWindow () {
-            child = box,
-            hexpand = true,
-            vexpand = true,
-            hscrollbar_policy = NEVER
-        };
+        child = box;
         show_end_title_buttons = true;
 
         if (activatable) {

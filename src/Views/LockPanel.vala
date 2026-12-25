@@ -56,6 +56,10 @@ public class SecurityPrivacy.LockPanel : Switchboard.SettingsPage {
         var screensaver_settings = new GLib.Settings ("io.elementary.desktop.screensaver");
 
         var schema = GLib.SettingsSchemaSource.get_default ().lookup ("org.gnome.desktop.privacy", true);
+        description = schema.has_key ("usb-protection")
+            ? _("Choose when the screen locks and whether new USB devices work while it is locked.")
+            : _("Choose when the screen locks.");
+
         if (schema.has_key ("usb-protection")) {
             var usb_lock_label = new Gtk.Label (_("Forbid new USB devices when locked:"));
             usb_lock_label.halign = Gtk.Align.END;

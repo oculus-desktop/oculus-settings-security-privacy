@@ -58,7 +58,8 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         Object (
             activatable: true,
             icon: new ThemedIcon ("network-firewall"),
-            title: _("Firewall")
+            title: _("Firewall"),
+            description: _("Choose which connections this computer allows.")
         );
     }
 
@@ -195,10 +196,6 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         rules_group.header_suffix = add_rule_button;
 
         content = new Gtk.Box (VERTICAL, 24) {
-            margin_top = 12,
-            margin_bottom = 12,
-            margin_start = 12,
-            margin_end = 12,
             sensitive = false
         };
         content.append (overview_group);
@@ -212,10 +209,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         page_box.append (error_banner);
         page_box.append (stopped_banner);
         page_box.append (new Gtk.ScrolledWindow () {
-            child = new Adw.Clamp () {
-                child = content,
-                maximum_size = 720
-            },
+            child = content,
             vexpand = true
         });
 

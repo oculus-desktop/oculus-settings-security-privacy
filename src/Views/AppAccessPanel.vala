@@ -32,12 +32,7 @@ public class SecurityPrivacy.AppAccessPanel : Switchboard.SettingsPage {
             wrap = true
         });
 
-        child = new Gtk.ScrolledWindow () {
-            child = new Gtk.Frame (null) { child = list, valign = START },
-            hexpand = true,
-            vexpand = true,
-            hscrollbar_policy = NEVER
-        };
+        child = new Gtk.Frame (null) { child = list, valign = START };
         show_end_title_buttons = true;
 
         map.connect (() => load.begin ());
