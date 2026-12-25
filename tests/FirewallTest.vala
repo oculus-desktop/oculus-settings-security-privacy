@@ -179,10 +179,35 @@ private void a_failed_call_keeps_the_message () {
     assert_cmpstr (FirewallHelpers.last_error, EQ, "INVALID_ZONE: dmz");
 }
 
-// Not tested yet: set_status () hands `new Variant ("(asbb)", ...)` a string[] where GLib wants a GVariantBuilder, so
-// EnableUnitFiles and DisableUnitFiles are never sent properly and turning the firewall on or off raises criticals
+// The unit changes, in order, as systemd receives them
+private string[] systemd_calls () {
+    string[] found = {};
+    mutex.lock ();
+    for (int i = 0; i < calls.length; i++) {
+        var method = calls[i].split (" ")[0];
+        if (method.has_suffix ("UnitFiles") || method.has_suffix ("Unit") || method == "Reload") {
+            found += calls[i];
+        }
+    }
+    mutex.unlock ();
+    return found;
+}
+
 private void switching_on_and_off_goes_through_systemd () {
-    Test.skip ("known bug in FirewallHelpers.set_status (): the unit list is passed to GVariant as a builder");
+    reset ();
+    FirewallHelpers.set_status (true);
+    assert_cmpstr (
+        string.joinv ("; ", systemd_calls ()), EQ,
+        "EnableUnitFiles (['firewalld.service'], false, true); Reload; StartUnit ('firewalld.service', 'replace')"
+    );
+
+    reset ();
+    FirewallHelpers.set_status (false);
+    assert_cmpstr (
+        string.joinv ("; ", systemd_calls ()), EQ,
+        "StopUnit ('firewalld.service', 'replace'); DisableUnitFiles (['firewalld.service'], false); Reload"
+    );
+    assert_null (FirewallHelpers.last_error);
 }
 
 private void lists_ports_services_and_rules () {

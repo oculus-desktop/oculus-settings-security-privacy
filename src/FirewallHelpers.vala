@@ -152,12 +152,12 @@ namespace SecurityPrivacy.FirewallHelpers {
 
         string[] units = { FIREWALLD_UNIT };
         if (status) {
-            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "EnableUnitFiles", new Variant ("(asbb)", units, false, true));
+            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "EnableUnitFiles", new Variant ("(^asbb)", units, false, true));
             call (SYSTEMD, SYSTEMD_PATH, MANAGER, "Reload", null);
             call (SYSTEMD, SYSTEMD_PATH, MANAGER, "StartUnit", new Variant ("(ss)", FIREWALLD_UNIT, "replace"));
         } else {
             call (SYSTEMD, SYSTEMD_PATH, MANAGER, "StopUnit", new Variant ("(ss)", FIREWALLD_UNIT, "replace"));
-            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "DisableUnitFiles", new Variant ("(asb)", units, false));
+            call (SYSTEMD, SYSTEMD_PATH, MANAGER, "DisableUnitFiles", new Variant ("(^asb)", units, false));
             call (SYSTEMD, SYSTEMD_PATH, MANAGER, "Reload", null);
         }
     }
