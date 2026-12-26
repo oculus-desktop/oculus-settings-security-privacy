@@ -74,6 +74,10 @@ public class SecurityPrivacy.AppAccessPanel : Switchboard.SettingsPage {
 
         if (computer) {
             box.append (line (_("Installed for everyone who uses this computer. Removing it stops its services.")));
+        } else if (grant.has_member ("system") && grant.get_boolean_member ("system")) {
+            // The system's words for what it does for the app
+            box.append (line ("%s. %s".printf (grant.get_string_member ("name"),
+                                                grant.get_string_member ("description"))));
         } else {
             // The app's own name and words for it
             box.append (line (_("The app says: %s. %s").printf (grant.get_string_member ("name"),

@@ -347,6 +347,17 @@ private void app_access_describes_and_removes_grants () {
     Test.assert_expected_messages ();
     assert_true (shows (page, "No apps keep any access"));
     window.destroy ();
+
+    // What the system does for an app is in the system's words, not put in the app's mouth
+    Fake.succeed ("ListGrants");
+    Fake.reply ("ListGrants", "('%s',)".printf (
+        "[{\"app\": \"a.b.C\", \"policy\": \"feature:verify-user\", \"computer\": false, \"system\": true, " +
+        "\"app-name\": \"Vault\", \"name\": \"Confirm\", \"description\": \"Asks you.\", \"time\": 0, " +
+        "\"capabilities\": []}]"));
+    page = new AppAccessPanel ();
+    window = show (page);
+    wait_for (() => shows (page, "Confirm. Asks you."), "the system's words");
+    window.destroy ();
 }
 
 /* --- Game protection --- */
