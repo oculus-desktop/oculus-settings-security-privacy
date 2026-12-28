@@ -1,0 +1,77 @@
+* Sun Dec 27 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-15
+- feat: list and remove what apps may ask this computer
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-14
+- test: GLib fixtures for the firewall and page cases
+- test: cover the settings pages; fix what the tests found
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-13
+- firewall: pass the unit list to systemd as a string array
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-12
+- ci: release from a green main
+- test: cover the firewall logic; run tests in CI
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-11
+- Describe every settings page
+
+* Tue Dec 22 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-10
+- Game Protection page
+
+* Sun Dec 20 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-9
+- Tighten how app service settings are read and approved
+
+* Mon Dec 14 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-8
+- Manage the activity history in place of Zeitgeist
+
+* Mon Dec 14 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-7
+- List and remove apps allowed to share the screen without asking
+
+* Sun Dec 13 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-6
+- Remote Control page
+
+* Tue Dec 08 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-5
+- Merge upstream elementary changes of 2026-12-08: release notes and translations
+
+* Mon Dec 07 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-4
+- Fix the Firewall page freezing on unlock and not listing zones
+
+* Mon Dec 07 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-3
+- Timed firewall rules and traffic policies
+
+* Sun Dec 06 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-3
+- Firewall page rebuilt around firewalld zones and services
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-3
+- Oculus Desktop 27.0: version and tag 27.0-3 (upstream base 8.0.2); app IDs are com.oculusdesktop.*
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-10
+- Require oculus-settings-daemon (the Housekeeping panel binds its gschema)
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-9
+- Ship the upstream license text with the package
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-8
+- AppStream metadata: drop the stock screenshots that still show elementary OS or an empty state
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-7
+- Tag 27.0-3: Firewall Unlock now asks polkit for org.fedoraproject.FirewallD1.all (the custom action had been removed, so the button did nothing); errors are shown in the page
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-6
+- AppStream metadata: serve screenshots from the Oculus repository and drop upstream issue links from release notes
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-5
+- AppStream metadata: developer is the Oculus Desktop Project, crediting upstream work by elementary, Inc.
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-4
+- AppStream metadata: drop elementary.io donation/translate/contact links; point homepage, help and bug tracker at Oculus Desktop
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-3
+- Tag 8.0.2-oculus.4: fix the compile error in the firewalld backend (DENY_PRIORITY namespace)
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-2
+- Tag 8.0.2-oculus.3: restore the emptied src/meson.build and data/meson.build; the previous package contained only translations, so Privacy & Firewall was missing from System Settings
+
+* Thu Dec 03 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.2-1
+- Initial package from tag 8.0.2
+
