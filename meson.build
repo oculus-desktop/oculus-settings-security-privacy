@@ -15,7 +15,7 @@ prefix = get_option('prefix')
 datadir = prefix / get_option('datadir')
 libdir = prefix / get_option('libdir')
 
-switchboard_dep = dependency('switchboard-3')
+switchboard_dep = dependency('orbylissettings')
 switchboard_plugsdir = switchboard_dep.get_variable('plugsdir', pkgconfig_define: ['libdir', libdir])
 pkgdatadir = switchboard_plugsdir / 'personal'
 

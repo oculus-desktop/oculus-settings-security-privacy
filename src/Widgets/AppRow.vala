@@ -34,7 +34,7 @@ public class AppRow : Gtk.ListBoxRow {
         };
 
         var app_name = new Gtk.Label (get_app_name ());
-        app_name.add_css_class (Granite.STYLE_CLASS_H3_LABEL);
+        app_name.add_css_class ("title-3");
         app_name.xalign = 0;
         app_name.ellipsize = Pango.EllipsizeMode.END;
 

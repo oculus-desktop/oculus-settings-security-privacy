@@ -821,7 +821,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
         });
 
         var add_button = new Gtk.Button.with_label (_("Add Rule"));
-        add_button.add_css_class (Granite.STYLE_CLASS_SUGGESTED_ACTION);
+        add_button.add_css_class ("suggested-action");
 
         var cancel_button = new Gtk.Button.with_label (_("Cancel"));
 
@@ -868,7 +868,7 @@ public class SecurityPrivacy.FirewallPanel : Switchboard.SettingsPage {
             } else {
                 var ports = ports_row.text.strip ().replace ("-", ":");
                 if (ports == "") {
-                    ports_row.add_css_class (Granite.STYLE_CLASS_ERROR);
+                    ports_row.add_css_class ("error");
                     return;
                 }
 

@@ -20,11 +20,11 @@ BuildRequires:  git
 BuildRequires:  pkgconfig(gio-2.0)
 BuildRequires:  pkgconfig(glib-2.0)
 BuildRequires:  pkgconfig(gobject-2.0)
-BuildRequires:  pkgconfig(granite-7)
+BuildRequires:  pkgconfig(granite-9)
 BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(json-glib-1.0)
 BuildRequires:  pkgconfig(polkit-gobject-1)
-BuildRequires:  pkgconfig(switchboard-3)
+BuildRequires:  pkgconfig(orbylissettings)
 BuildRequires:  pkgconfig(libadwaita-1)
 Requires:       firewalld
 Requires:       polkit
@@ -63,7 +63,7 @@ xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- meson test -C %{_vpat
 
 %files -f com.oculusdesktop.settings.security-privacy.lang
 %license COPYING
-%{_libdir}/switchboard-3/
+%{_libdir}/orbylissettings/
 %{_libexecdir}/oculus-game-protection
 %{_datadir}/glib-2.0/schemas/com.oculusdesktop.settings.security-privacy.gschema.xml
 %{_metainfodir}/com.oculusdesktop.settings.security-privacy.metainfo.xml

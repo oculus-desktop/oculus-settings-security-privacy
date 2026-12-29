@@ -66,7 +66,7 @@ public class SecurityPrivacy.Widgets.ClearUsageDialog : Granite.MessageDialog {
         custom_bin.append (grid);
 
         var clear_button = add_button (_("Clear History"), Gtk.ResponseType.APPLY);
-        clear_button.add_css_class (Granite.STYLE_CLASS_DESTRUCTIVE_ACTION);
+        clear_button.add_css_class ("destructive-action");
 
         response.connect ((response) => {
             if (response == Gtk.ResponseType.APPLY) {

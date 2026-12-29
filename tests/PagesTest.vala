@@ -916,7 +916,7 @@ private void firewall_adds_the_rule_described () {
     Fake.clear_calls ();
     // Without a port there is nothing to add
     button (dialog, "Add Rule").clicked ();
-    assert_true (row (dialog, PORTS).has_css_class (Granite.STYLE_CLASS_ERROR));
+    assert_true (row (dialog, PORTS).has_css_class ("error"));
     assert_cmpuint (Fake.made ("add").length, EQ, 0);
 
     pick (dialog, "Action", 1);
